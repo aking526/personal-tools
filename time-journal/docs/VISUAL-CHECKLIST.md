@@ -29,7 +29,7 @@ These three are the ones most likely to be wrong, and the most consequential if 
 - [ ] **New** opens a naming alert; creating "Thesis" makes it the switcher title.
 - [ ] Creating "Client" switches the title; the project list shows both, checkmark on the selected one.
 - [ ] Selecting "Thesis" from the project list switches back.
-- [ ] **Delete Thesis…** confirms with "Delete Project and 0 Sessions"; Cancel leaves it alone;
+- [ ] **Delete Thesis…** in the gear's settings confirms with "Delete Project and 0 Sessions"; Cancel leaves it alone;
       confirming removes it and selects "Client".
 - [ ] Deleting a project **whose timer is currently running** warns that the running time will
       be discarded too.
@@ -195,9 +195,9 @@ These three are the ones most likely to be wrong, and the most consequential if 
 - [ ] Each row shows its project's icon in its color, with a checkmark on the selected one. The
       whole row highlights and clicks, and picking one switches and closes the list.
 - [ ] With more than ten projects the list scrolls.
-- [ ] **Color and Icon…** turns the same popover into the choices; a click applies at once, the back
-      button returns to the list, and reopening starts on the list.
-- [ ] **Delete <name>…** closes the list and asks for confirmation as before.
+- [ ] The gear beside **New** opens the selected project's settings: its name, color and icon
+      choices, and Delete. A click on a color or icon applies at once. With no project there is no gear.
+- [ ] **Delete <name>…** in the settings closes them and asks for confirmation as before.
 - [ ] With Keyboard navigation on in System Settings, Tab reaches the switcher and the rows, Space
       picks one and Escape closes. VoiceOver reads the selected row as selected.
 - [ ] A chosen color shows on Start, the running clock, day bars, calendar blocks, task and goal

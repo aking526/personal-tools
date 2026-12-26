@@ -52,7 +52,7 @@ extension AppState {
     var selectedTint: Color { tint(for: store.selectedProjectID) }
 }
 
-/// The popover that picks a project's color and icon. A click applies at once.
+/// The choices of a project's color and icon. A click applies at once.
 struct ProjectStylePicker: View {
     @Environment(AppState.self) private var app
     let projectID: UUID

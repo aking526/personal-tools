@@ -8,8 +8,7 @@ struct ProjectBar: View {
     @State private var draftName = ""
     @State private var pendingDeletion: Project?
     @State private var isSwitching = false
-    /// Which of the popover's two pages is up. It opens on the list every time.
-    @State private var isStyling = false
+    @State private var isShowingSettings = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -21,6 +20,10 @@ struct ProjectBar: View {
             }
 
             Spacer()
+
+            if let selected = app.selectedProject {
+                settingsButton(for: selected)
+            }
 
             Button {
                 draftName = ""
@@ -64,7 +67,6 @@ struct ProjectBar: View {
     /// draws without the icons' colors.
     private var switcher: some View {
         Button {
-            isStyling = false
             isSwitching = true
         } label: {
             HStack(spacing: 8) {
@@ -87,15 +89,9 @@ struct ProjectBar: View {
         .accessibilityLabel("Project: \(app.selectedProject?.name ?? "none selected")")
         .accessibilityHint("Switches project")
         .popover(isPresented: $isSwitching, arrowEdge: .bottom) {
-            Group {
-                if isStyling, let selected = app.selectedProject {
-                    stylePage(for: selected)
-                } else {
-                    projectList
-                }
-            }
-            .frame(width: 240)
-            .environment(app)
+            projectList
+                .frame(width: 240)
+                .environment(app)
         }
     }
 
@@ -112,22 +108,6 @@ struct ProjectBar: View {
                 }
             }
             .frame(height: rowHeight * min(CGFloat(app.store.projects.count), 10))
-
-            if let selected = app.selectedProject {
-                Divider()
-                    .padding(.vertical, 6)
-                Button {
-                    isStyling = true
-                } label: {
-                    actionLabel("Color and Icon…", systemImage: "paintpalette")
-                }
-                Button(role: .destructive) {
-                    isSwitching = false
-                    pendingDeletion = selected
-                } label: {
-                    actionLabel("Delete \(selected.name)…", systemImage: "trash")
-                }
-            }
         }
         .buttonStyle(HoverRowStyle())
         .padding(6)
@@ -157,34 +137,48 @@ struct ProjectBar: View {
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
-    private func actionLabel(_ title: String, systemImage: String) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: systemImage)
-                .foregroundStyle(.secondary)
-                .frame(width: 20)
-            Text(title)
-                .lineLimit(1)
+    private func settingsButton(for project: Project) -> some View {
+        Button {
+            isShowingSettings = true
+        } label: {
+            Image(systemName: "gearshape")
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(.accessoryBar)
+        .help("Project settings")
+        .accessibilityLabel("Project settings")
+        .popover(isPresented: $isShowingSettings, arrowEdge: .bottom) {
+            settings(for: project)
+                .frame(width: 240)
+                .environment(app)
+        }
     }
 
-    private func stylePage(for project: Project) -> some View {
+    private func settings(for project: Project) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button {
-                isStyling = false
-            } label: {
-                HStack(spacing: 6) {
-                    Image(systemName: "chevron.left")
-                    Text(project.name)
-                        .fontWeight(.medium)
-                        .lineLimit(1)
-                }
-            }
-            .buttonStyle(HoverRowStyle())
-            .accessibilityLabel("Back to projects")
-            .padding([.top, .horizontal], 6)
+            Text(project.name)
+                .font(.headline)
+                .lineLimit(1)
+                .padding([.top, .horizontal], 14)
+                .accessibilityAddTraits(.isHeader)
 
             ProjectStylePicker(projectID: project.id)
+
+            Divider()
+
+            Button(role: .destructive) {
+                isShowingSettings = false
+                pendingDeletion = project
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "trash")
+                    Text("Delete \(project.name)…")
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.red)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .buttonStyle(HoverRowStyle())
+            .padding(6)
         }
     }
 

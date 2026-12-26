@@ -108,18 +108,20 @@ These three are the ones most likely to be wrong, and the most consequential if 
 
 ## Session editor
 
-- [ ] Double-clicking a row — or clicking a block in the calendar — opens a popover headed by
-      the session's note in an editable field, with the project name beneath it.
-- [ ] **The note is not focused and not highlighted when the popover opens.** AppKit hands the
-      first text field in a popover its whole contents selected; the editor refuses that one
+- [ ] Clicking a row or a calendar block opens a sheet headed **Edit Session** (**Log Time** for a
+      new one), with the project's icon and name in gray, then the title, Task and Goal, a box
+      with Start, End and Duration, and Delete on the left of Cancel and Save.
+- [ ] Nothing in the sheet, or in the goal and period sheets, is colored by the project or the
+      accent: pickers, day buttons, the month grid, the title's focus border and Save are gray.
+- [ ] **The note is not focused and not highlighted when the sheet opens.** AppKit hands the
+      first text field in a sheet its whole contents selected; the editor refuses that one
       focus so a stray keystroke can't wipe a note you only opened to read.
 - [ ] Clicking into the note puts the cursor where you clicked rather than selecting the lot.
 - [ ] **Editing the note there and pressing Save changes the text**, in the notes list and on
       the calendar block. This is the reason the field exists; it used to be times-only.
 - [ ] Adding a note while logging time manually carries it into the new row.
-- [ ] Dismissing with Escape rather than Save discards the note edit along with the time edits.
-- [ ] Clicking outside the popover keeps a typed title, from a list row or a calendar block.
-      Time and task edits still need Save.
+- [ ] Cancel or Escape discards the note edit along with the time edits. Return saves.
+- [ ] Stopping the timer opens the sheet even with **Sessions** folded or the list scrolled away.
 - [ ] After Stop, the title has the cursor at its end and nothing is highlighted.
 - [ ] Deleting a session or task shows a bar with **Undo** (also Cmd-Z) at the bottom of the
       window and in the menu bar. Undo puts it back; × dismisses the bar.
@@ -131,11 +133,11 @@ These three are the ones most likely to be wrong, and the most consequential if 
 - [ ] The time field beside it still takes the keyboard and the stepper arrows.
 - [ ] Changing the end time updates Duration immediately, before saving.
 - [ ] End before start turns the duration red, shows a warning, and disables Save/Add.
-- [ ] Fixing it and pressing Save closes the popover; the row and the week bars both update.
+- [ ] Fixing it and pressing Save closes the sheet; the row and the week bars both update.
 - [ ] An overnight session can still be repaired: start and end carry independent days, so
       pulling the end back to the previous evening is one date pick, not a fight.
 - [ ] Right-click offers **Edit Times…** and **Delete Session**; deleting shrinks the week total.
-- [ ] Deleting from inside the editor also closes the popover.
+- [ ] Deleting from inside the editor also closes the sheet.
 - [ ] Quit and relaunch: edits persisted.
 
 ## Menu bar
@@ -160,7 +162,8 @@ These three are the ones most likely to be wrong, and the most consequential if 
 - [ ] An end at or before the start disables Save and shows the warning in the menu bar too.
 - [ ] Delete an accidental session directly after stopping. The editor closes, totals shrink,
       and the entry stays deleted after closing/reopening the popover and relaunching the app.
-- [ ] Open either day picker in the menu bar editor: the month grid fits without clipping.
+- [ ] Open either day picker in the menu bar editor: the month grid fits without clipping, and Cancel
+      returns to the project buttons without saving.
 - [ ] Typing a note and closing the menu bar popover also saves it. Stopping a task timer keeps
       the task title as the editable starting note. Time/task edits require Save.
 - [ ] Starting from the menu bar while another project's timer runs stops and records the first.

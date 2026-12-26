@@ -86,11 +86,13 @@ struct PeriodEditor: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+                .neutralProminent()
                 .disabled(!isValid)
             }
         }
         .padding(16)
         .frame(width: 340)
+        .neutralControls()
     }
 }
 
@@ -156,11 +158,13 @@ struct GoalEditor: View {
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
+                .neutralProminent()
                 .disabled(!isValid)
             }
         }
         .padding(16)
         .frame(width: 340)
+        .neutralControls()
     }
 }
 
@@ -220,9 +224,7 @@ private struct DayRange: View {
                 .accessibilityLabel("\(label) day")
             }
             if open == field {
-                DatePicker("", selection: date, in: range, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .labelsHidden()
+                MonthGrid(date: date, range: range, calendar: app.calendar)
                     .padding(.leading, 54)
             }
         }

@@ -13,11 +13,10 @@ struct SessionEditor: View {
     @State private var end: Date
     @State private var note: String
     @FocusState private var isNoteFocused: Bool
-    /// The note as the popover opened with it, so that closing saves only what was typed here.
+    /// The note as the editor opened with it, so that closing saves only what was typed here.
     @State private var initialNote: String
     /// Which row has its month grid open, if either. It lives here rather than in the row so
-    /// that opening one closes the other — two grids at once would make the popover taller
-    /// than the calendar it sits over.
+    /// that opening one closes the other — two grids at once would make the editor very tall.
     @State private var openDay: Field?
     /// nil when logging time after the fact — nothing exists yet to update or delete.
     private let session: Session?
@@ -32,10 +31,10 @@ struct SessionEditor: View {
     /// When true (post-stop annotate / Log Time on a task), keep the note field focused and
     /// put the caret at the end so typing doesn't wipe an existing note. When false (a click
     /// on a row or calendar block, Edit Times…), refuse AppKit's automatic first-responder so
-    /// the note isn't selected for someone who opened the popover to read or adjust times.
+    /// the note isn't selected for someone who opened the editor to read or adjust times.
     private let focusNoteOnOpen: Bool
-    /// The menu bar embeds this editor and returns to its project list after Save/Delete.
-    /// Window callers keep the usual popover dismissal.
+    /// The menu bar embeds this editor and returns to its project list after Save/Cancel/Delete.
+    /// Window callers present it as a sheet, which is dismissed as usual.
     private var onFinish: (() -> Void)? = nil
     private var savesNoteOnDisappear = false
     @State private var didFinish = false
@@ -79,39 +78,40 @@ struct SessionEditor: View {
     /// Equal times are rejected as well as inverted ones: a 0:00 row is never what anyone meant.
     private var isValid: Bool { end > start }
 
-    private let labelWidth: CGFloat = 60
+    private let labelWidth: CGFloat = 70
+
+    /// Whether this is the window's sheet rather than the editor inside the menu bar panel.
+    private var isSheet: Bool { onFinish == nil }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            noteField
-
-            taskRow
-
-            if !app.goals(for: projectID).isEmpty {
-                goalRow
+        VStack(alignment: .leading, spacing: 18) {
+            VStack(alignment: .leading, spacing: 10) {
+                header
+                noteField
             }
-
-            Divider()
 
             VStack(alignment: .leading, spacing: 10) {
-                row(.start, label: "Start", date: $start)
-                row(.end, label: "End", date: $end)
-                durationRow
+                taskRow
+                if !app.goals(for: projectID).isEmpty {
+                    goalRow
+                }
             }
+            .padding(.horizontal, 12)
 
-            if !isValid {
-                Text("The end must be after the start.")
-                    .font(.caption)
-                    .foregroundStyle(.red)
+            VStack(alignment: .leading, spacing: 8) {
+                timeGroup
+                if !isValid {
+                    Text("The end must be after the start.")
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                }
             }
-
-            Divider()
 
             buttons
         }
-        .padding(16)
-        .frame(width: 380)
-        .tint(app.tint(for: projectID))
+        .padding(isSheet ? 22 : 6)
+        .frame(width: isSheet ? 440 : 380)
+        .neutralControls()
         .onAppear {
             if focusNoteOnOpen {
                 DispatchQueue.main.async { isNoteFocused = true }
@@ -127,62 +127,57 @@ struct SessionEditor: View {
             app.updateSession(current)
         }
         .background { InitialNoteFocus(keepFocus: focusNoteOnOpen) }
-        .background {
-            // Since clicking away now keeps the title, Escape is the way to back out of an
-            // edit. This covers Escape when no field has focus; the title field has its own.
-            if discardsOnEscape {
-                Button("Discard changes", action: discard)
-                .keyboardShortcut(.cancelAction)
-                .opacity(0)
-                .accessibilityHidden(true)
-            }
-        }
     }
 
-    /// The menu bar is left alone: there Escape closes the whole panel.
-    private var discardsOnEscape: Bool { session != nil && onFinish == nil }
-
-    /// nil leaves Escape to whatever is around the editor.
+    /// nil leaves Escape to whatever is around the editor: in the menu bar it closes the panel.
     private var escapeFromNote: (() -> Void)? {
-        guard discardsOnEscape else { return nil }
+        guard isSheet else { return nil }
         return { discard() }
     }
 
     private func discard() {
         didFinish = true
-        dismiss()
+        finish()
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(!isSheet ? "Session Stopped" : session == nil ? "Log Time" : "Edit Session")
+                .font(.title3.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+
+            if let project = app.project(projectID) {
+                HStack(spacing: 5) {
+                    Image(systemName: project.symbol)
+                    Text(project.name)
+                        .lineLimit(1)
+                }
+                .font(.callout)
+                .foregroundStyle(.secondary)
+            }
+        }
     }
 
     /// The note is the session's title, so it sits where a title goes and carries a title's
-    /// weight. It is drawn as a field rather than as bare text on purpose: this popover could
+    /// weight. It is drawn as a field rather than as bare text on purpose: this editor could
     /// already correct a session's times, and nothing said its words could be corrected too.
     private var noteField: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            TextField("What did you do?", text: $note)
-                .textFieldStyle(.plain)
-                .font(.system(size: 14, weight: .medium))
-                .focused($isNoteFocused)
-                // The focused field takes Escape itself, so the button below never hears it.
-                .onExitCommand(perform: escapeFromNote)
-                .padding(.horizontal, 7)
-                .padding(.vertical, 5)
-                .background {
-                    RoundedRectangle(cornerRadius: 6)
-                        .fill(Color.primary.opacity(0.05))
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 6)
-                                .strokeBorder(isNoteFocused ? app.tint(for: projectID)
-                                                            : Color.primary.opacity(0.12))
-                        }
-                }
-
-            if let name = app.project(projectID)?.name {
-                Text(name)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.leading, 8)
+        TextField("What did you do?", text: $note)
+            .textFieldStyle(.plain)
+            .font(.system(size: 15, weight: .medium))
+            .focused($isNoteFocused)
+            // The focused field takes Escape itself, so the Cancel button never hears it.
+            .onExitCommand(perform: escapeFromNote)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .background {
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(Color.primary.opacity(0.05))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 8)
+                            .strokeBorder(Color.primary.opacity(isNoteFocused ? 0.4 : 0.12))
+                    }
             }
-        }
     }
 
     /// Which task this session is filed under, if any. Optional and clearable on purpose: a session
@@ -204,7 +199,7 @@ struct SessionEditor: View {
                 }
             }
             .labelsHidden()
-            .frame(maxWidth: 220, alignment: .leading)
+            .frame(maxWidth: 280, alignment: .leading)
             .accessibilityLabel("Task")
 
             Spacer(minLength: 0)
@@ -221,10 +216,23 @@ struct SessionEditor: View {
                 .frame(width: labelWidth, alignment: .leading)
 
             GoalPicker(projectID: projectID, day: start, selection: $goalID)
-                .frame(maxWidth: 220, alignment: .leading)
+                .frame(maxWidth: 280, alignment: .leading)
 
             Spacer(minLength: 0)
         }
+    }
+
+    /// Start, end and the duration they make, boxed together.
+    private var timeGroup: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            row(.start, label: "Start", date: $start)
+            Divider()
+            row(.end, label: "End", date: $end)
+            Divider()
+            durationRow
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func row(_ field: Field, label: String, date: Binding<Date>) -> some View {
@@ -262,9 +270,7 @@ struct SessionEditor: View {
             }
 
             if openDay == field {
-                DatePicker("", selection: date, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .labelsHidden()
+                MonthGrid(date: date, calendar: app.calendar)
                     .padding(.leading, labelWidth + 10)
                     // Picking a day is the only reason the grid is open, so it puts itself away
                     // again. Changing the time leaves it alone — that isn't what it was for.
@@ -292,16 +298,17 @@ struct SessionEditor: View {
     }
 
     private var buttons: some View {
-        HStack {
+        HStack(spacing: 10) {
             if let session {
                 Button("Delete", role: .destructive) {
                     app.deleteSession(session.id)
                     finish()
                 }
-            } else {
-                Button("Cancel", role: .cancel) { dismiss() }
             }
             Spacer()
+            // Only the sheet takes Escape for this: in the menu bar it closes the whole panel.
+            Button("Cancel", role: .cancel, action: discard)
+                .keyboardShortcut(isSheet ? KeyboardShortcut.cancelAction : nil)
             Button(session == nil ? "Add" : "Save") {
                 if var updated = session {
                     updated.start = start
@@ -317,8 +324,10 @@ struct SessionEditor: View {
                 finish()
             }
             .keyboardShortcut(.defaultAction)
+            .neutralProminent()
             .disabled(!isValid)
         }
+        .controlSize(.large)
     }
 
     private func finish() {
@@ -331,9 +340,64 @@ struct SessionEditor: View {
     }
 }
 
-/// AppKit hands first responder to the first text field in a popover, and a text field selects
+/// Which session's editor is up, and whether its title takes the caret.
+struct EditingSession: Identifiable, Equatable {
+    let id: UUID
+    var focusNote: Bool
+}
+
+extension View {
+    /// Presents the editor for `editing` as a sheet. Attach it to a view that is always drawn
+    /// while the sessions it serves are listed, not to a row, which a lazy list may not have built.
+    func sessionEditorSheet(_ editing: Binding<EditingSession?>,
+                            onClose: @escaping (UUID) -> Void = { _ in }) -> some View {
+        modifier(SessionEditorSheet(editing: editing, onClose: onClose))
+    }
+
+    /// Gray rather than the accent or a project's color, for the controls in an editor.
+    func neutralControls() -> some View { tint(.gray) }
+
+    /// The editor's main button: dark gray, which carries white text in light and dark alike.
+    func neutralProminent() -> some View {
+        buttonStyle(.borderedProminent).tint(Color(white: 0.32))
+    }
+}
+
+private struct SessionEditorSheet: ViewModifier {
+    @Environment(AppState.self) private var app
+    @Binding var editing: EditingSession?
+    let onClose: (UUID) -> Void
+
+    private var session: Session? {
+        editing.flatMap { editing in app.store.sessions.first { $0.id == editing.id } }
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(item: Binding(get: { session == nil ? nil : editing },
+                                 set: { if $0 == nil { close() } })) { shown in
+                if let session = app.store.sessions.first(where: { $0.id == shown.id }) {
+                    SessionEditor(session: session, focusNoteOnOpen: shown.focusNote,
+                                  savesNoteOnDisappear: true)
+                        .environment(app)
+                }
+            }
+            // Deleted from elsewhere, say the menu bar: forget it, so an Undo doesn't reopen it.
+            .onChange(of: session == nil) { _, gone in
+                if gone { close() }
+            }
+    }
+
+    private func close() {
+        guard let id = editing?.id else { return }
+        editing = nil
+        onClose(id)
+    }
+}
+
+/// AppKit hands first responder to the first text field in a popover or sheet, and a text field selects
 /// everything it holds when it gets it, so the whole title opened highlighted. This watches the
-/// editor's own window for that moment (the popover may not be the key window yet) and either puts
+/// editor's own window for that moment (the sheet may not be the key window yet) and either puts
 /// the caret after the title or, when the caller didn't ask for focus, gives the focus back.
 private struct InitialNoteFocus: NSViewRepresentable {
     let keepFocus: Bool
@@ -343,9 +407,9 @@ private struct InitialNoteFocus: NSViewRepresentable {
 
     final class Probe: NSView {
         private let keepFocus: Bool
-        /// 25 looks 20ms apart: long enough for the popover to settle, too short to get in
-        /// the way of someone selecting the title on purpose.
-        private var looksLeft = 25
+        /// 40 looks 20ms apart: long enough for a sheet to finish sliding in, too short to get
+        /// in the way of someone selecting the title on purpose.
+        private var looksLeft = 40
 
         init(keepFocus: Bool) {
             self.keepFocus = keepFocus

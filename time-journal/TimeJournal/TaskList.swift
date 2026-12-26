@@ -159,10 +159,8 @@ struct TaskRow: View {
     /// Whether this task's own `SessionEditor` is open, logging an hour by hand rather than by
     /// running the clock. Held per row like the disclosure, because it is about this task.
     @State private var isLoggingManually = false
-    /// Which listed session has its editor open, and whether that editor should focus the note. The
-    /// same two pieces of state `TimerPanel` keeps for its rows, for the same reason.
-    @State private var editingSessionID: UUID?
-    @State private var focusNoteWhenEditing = true
+    /// Which listed session has its editor open.
+    @State private var editing: EditingSession?
 
     private var isRunning: Bool { app.runningTodo?.id == todo.id }
     private var sessions: [Session] { app.sessions(forTodo: todo.id) }
@@ -171,6 +169,9 @@ struct TaskRow: View {
         VStack(alignment: .leading, spacing: 2) {
             row
             if isExpanded { listedSessions }
+        }
+        .sessionEditorSheet($editing) { id in
+            if app.focusSessionID == id { app.focusSessionID = nil }
         }
     }
 
@@ -207,10 +208,10 @@ struct TaskRow: View {
             Button("Rename") { app.renameTodo(todo.id, title: draftTitle) }
         }
         // Attached to the whole row, not to either button that opens it: the context-menu item and
-        // the button in the disclosure are two doors to one popover, and only the row is present
+        // the button in the disclosure are two doors to one sheet, and only the row is present
         // whichever one was used.
-        .popover(isPresented: $isLoggingManually, arrowEdge: .trailing) {
-            // Defaults are read as the popover opens, so they reflect the week on screen rather than
+        .sheet(isPresented: $isLoggingManually) {
+            // Defaults are read as the sheet opens, so they reflect the week on screen rather than
             // whenever this row was built — the same reason the notes list reads them here.
             let span = app.newSessionSpan
             // The task's own project, not the selection: a session logged under this task belongs
@@ -233,7 +234,7 @@ struct TaskRow: View {
     /// control that looked pressable and wasn't. It calls `stopAndReveal` rather than `stop` so it
     /// brings the session it commits into view first, exactly as the main button does; otherwise
     /// stopping from here while browsing another week would leave the new row unrendered and the
-    /// annotate popover with nothing to open on.
+    /// annotate sheet with nothing to open on.
     ///
     /// Pressing play on finished work reopens it — a rule that lives in `AppState.start(todoID:)` so
     /// every caller inherits it rather than each button remembering it.
@@ -350,15 +351,9 @@ struct TaskRow: View {
     private var listedSessions: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(sessions) { session in
-                SessionRow(session: session,
-                           wrapNotes: false,
-                           showsTask: false,
-                           isEditing: editingBinding(for: session.id),
-                           focusNoteOnOpen: focusNoteWhenEditing,
-                           onEdit: { focusNote in
-                               focusNoteWhenEditing = focusNote
-                               editingSessionID = session.id
-                           })
+                SessionRow(session: session, wrapNotes: false, showsTask: false) {
+                    editing = EditingSession(id: session.id, focusNote: false)
+                }
             }
             Text(summary)
                 .font(.caption)
@@ -384,19 +379,4 @@ struct TaskRow: View {
         return "\(count) session\(count == 1 ? "" : "s") · \(Format.short(app.total(forTodo: todo.id)))"
     }
 
-    private func editingBinding(for sessionID: UUID) -> Binding<Bool> {
-        Binding(
-            get: { editingSessionID == sessionID },
-            set: { isEditing in
-                if isEditing {
-                    editingSessionID = sessionID
-                } else if editingSessionID == sessionID {
-                    editingSessionID = nil
-                    if app.focusSessionID == sessionID {
-                        app.focusSessionID = nil
-                    }
-                }
-            }
-        )
-    }
 }

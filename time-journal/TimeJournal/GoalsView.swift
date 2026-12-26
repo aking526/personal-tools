@@ -160,7 +160,7 @@ private struct GoalRow: View {
     let onEdit: () -> Void
 
     @State private var isExpanded = false
-    @State private var editingSessionID: UUID?
+    @State private var editing: EditingSession?
 
     private var isRunning: Bool { app.runningGoal?.id == goal.id }
 
@@ -227,34 +227,20 @@ private struct GoalRow: View {
 
                 if isExpanded {
                     ForEach(sessions) { session in
-                        SessionRow(session: session,
-                                   wrapNotes: false,
-                                   showsDate: true,
-                                   isEditing: editingBinding(for: session.id),
-                                   focusNoteOnOpen: false,
-                                   onEdit: { _ in editingSessionID = session.id })
+                        SessionRow(session: session, wrapNotes: false, showsDate: true) {
+                            editing = EditingSession(id: session.id, focusNote: false)
+                        }
                     }
                 }
             }
             .padding(.leading, 22)
         }
         .contentShape(Rectangle())
+        .sessionEditorSheet($editing)
         .contextMenu {
             Button("Edit Goal…", action: onEdit)
             Button("Delete Goal", role: .destructive) { app.deleteGoal(goal.id) }
         }
     }
 
-    private func editingBinding(for sessionID: UUID) -> Binding<Bool> {
-        Binding(
-            get: { editingSessionID == sessionID },
-            set: { isEditing in
-                if isEditing {
-                    editingSessionID = sessionID
-                } else if editingSessionID == sessionID {
-                    editingSessionID = nil
-                }
-            }
-        )
-    }
 }

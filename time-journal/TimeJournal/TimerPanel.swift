@@ -158,10 +158,9 @@ struct SessionsSection: View {
     @Environment(AppState.self) private var app
     @State private var wrapNotes = false
     @State private var isLoggingManually = false
-    /// Which sessions-list row has `SessionEditor` open, if any.
-    @State private var editingSessionID: UUID?
-    /// Whether that popover should autofocus the note (post-stop) or not (row click / Edit Times…).
-    @State private var focusNoteWhenEditing = true
+    /// Which session has its editor open, if any. The title takes the caret after a stop, not after
+    /// a row click or Edit Times….
+    @State private var editing: EditingSession?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -188,9 +187,9 @@ struct SessionsSection: View {
                 }
                 .buttonStyle(.accessoryBar)
                 .disabled(app.selectedProject == nil)
-                .popover(isPresented: $isLoggingManually, arrowEdge: .bottom) {
+                .sheet(isPresented: $isLoggingManually) {
                     if let project = app.selectedProject {
-                        // Defaults are read as the popover opens, so they reflect the
+                        // Defaults are read as the sheet opens, so they reflect the
                         // week on screen rather than whenever this view was built.
                         let span = app.newSessionSpan
                         SessionEditor(newSessionFor: project.id,
@@ -210,52 +209,27 @@ struct SessionsSection: View {
                 } else {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(app.weekSessions) { session in
-                            SessionRow(
-                                session: session,
-                                wrapNotes: wrapNotes,
-                                isEditing: editingBinding(for: session.id),
-                                focusNoteOnOpen: focusNoteWhenEditing,
-                                onEdit: { focusNote in
-                                    openEditor(sessionID: session.id, focusNote: focusNote)
-                                }
-                            )
+                            SessionRow(session: session, wrapNotes: wrapNotes) {
+                                editing = EditingSession(id: session.id, focusNote: false)
+                            }
                         }
                     }
                 }
             }
         }
+        .sessionEditorSheet($editing) { id in
+            if app.focusSessionID == id { app.focusSessionID = nil }
+        }
         .onChange(of: app.focusSessionID) { _, id in
             // nil means a sub-second session was discarded — nothing landed, so open nothing.
-            // Owned here (not on the row) so a brand-new session still opens the popover:
+            // Owned here (not on the row) so a brand-new session still opens the editor:
             // the row may not exist yet when `focusSessionID` flips, and a row-level
             // `onChange` would miss that first assignment.
             guard let id, app.weekSessions.contains(where: { $0.id == id }) else { return }
-            // Unfold first: a collapsed section draws no rows, so the popover would have nothing to
-            // attach to and stopping a timer would dead-end in exactly the way `toggle()` warns of.
+            // Unfold too, so the list behind the sheet shows where the session landed.
             app.expandSection(.sessions)
-            openEditor(sessionID: id, focusNote: true)
+            editing = EditingSession(id: id, focusNote: true)
         }
-    }
-
-    private func openEditor(sessionID: UUID, focusNote: Bool) {
-        focusNoteWhenEditing = focusNote
-        editingSessionID = sessionID
-    }
-
-    private func editingBinding(for sessionID: UUID) -> Binding<Bool> {
-        Binding(
-            get: { editingSessionID == sessionID },
-            set: { isEditing in
-                if isEditing {
-                    editingSessionID = sessionID
-                } else if editingSessionID == sessionID {
-                    editingSessionID = nil
-                    if app.focusSessionID == sessionID {
-                        app.focusSessionID = nil
-                    }
-                }
-            }
-        )
     }
 }
 
@@ -271,9 +245,8 @@ struct SessionRow: View {
     var showsTask = true
     /// Whether the row names the date rather than just the weekday, for lists that span weeks.
     var showsDate = false
-    @Binding var isEditing: Bool
-    let focusNoteOnOpen: Bool
-    let onEdit: (Bool) -> Void
+    /// The list owns the editor's sheet; this asks it to open one.
+    let onEdit: () -> Void
 
     var body: some View {
         HStack(alignment: wrapNotes ? .top : .center, spacing: 10) {
@@ -319,15 +292,10 @@ struct SessionRow: View {
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())
-        .onTapGesture { onEdit(false) }
+        .onTapGesture(perform: onEdit)
         .contextMenu {
-            Button("Edit Times…") { onEdit(false) }
+            Button("Edit Times…", action: onEdit)
             Button("Delete Session", role: .destructive) { app.deleteSession(session.id) }
-        }
-        .popover(isPresented: $isEditing, arrowEdge: .trailing) {
-            SessionEditor(session: session, focusNoteOnOpen: focusNoteOnOpen,
-                          savesNoteOnDisappear: true)
-                .environment(app)
         }
     }
 }

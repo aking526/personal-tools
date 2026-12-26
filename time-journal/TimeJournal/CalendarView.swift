@@ -185,15 +185,19 @@ private struct DayColumn: View {
         .overlay(alignment: .leading) {
             Rectangle().fill(Color.primary.opacity(0.06)).frame(width: 1)
         }
-        .popover(item: $draft, arrowEdge: .trailing) { draft in
+        .sheet(item: $draft) { draft in
             if let project = app.selectedProject {
                 SessionEditor(newSessionFor: project.id, start: draft.start, end: draft.end)
                     .environment(app)
             } else {
-                Text("Create a project first.")
-                    .font(.callout)
-                    .foregroundStyle(.secondary)
-                    .padding(16)
+                VStack(spacing: 12) {
+                    Text("Create a project first.")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    Button("OK") { self.draft = nil }
+                        .keyboardShortcut(.defaultAction)
+                }
+                .padding(20)
             }
         }
     }
@@ -300,7 +304,7 @@ private struct BlockView: View {
                 Button("Edit Times…") { isEditing = true }
                 Button("Delete Session", role: .destructive) { app.deleteSession(session.id) }
             }
-            .popover(isPresented: $isEditing, arrowEdge: .trailing) {
+            .sheet(isPresented: $isEditing) {
                 SessionEditor(session: session, savesNoteOnDisappear: true)
                     .environment(app)
             }

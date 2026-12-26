@@ -44,7 +44,7 @@ struct MenuBarPanel: View {
                     .monospacedDigit()
                     .foregroundStyle(project.tint)
                 Button {
-                    // Keep the new session's editor in this popover. The main window still
+                    // Keep the new session's editor in this panel. The main window still
                     // follows the session's project and week, but does not open a second editor.
                     if let session = app.stopAndReveal(focusNote: false) {
                         stoppedSessionID = session.id
@@ -55,8 +55,6 @@ struct MenuBarPanel: View {
                 .buttonStyle(.borderedProminent)
                 .tint(.red)
             } else if let session = stoppedSession {
-                Text("Session stopped")
-                    .font(.headline)
                 SessionEditor(session: session, focusNoteOnOpen: true,
                               savesNoteOnDisappear: true,
                               onFinish: { stoppedSessionID = nil })

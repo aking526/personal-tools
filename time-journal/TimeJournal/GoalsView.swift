@@ -178,7 +178,7 @@ private struct GoalRow: View {
                     }
                 } label: {
                     Image(systemName: isRunning ? "stop.fill" : "play.fill")
-                        .foregroundStyle(isRunning ? Color.red : Color.accentColor)
+                        .foregroundStyle(isRunning ? Color.red : app.tint(for: goal.projectID))
                 }
                 .buttonStyle(.accessoryBar)
                 .frame(width: 14)
@@ -186,7 +186,7 @@ private struct GoalRow: View {
 
                 Text(goal.name)
                     .font(.callout)
-                    .foregroundStyle(isRunning ? Color.accentColor : .primary)
+                    .foregroundStyle(isRunning ? app.tint(for: goal.projectID) : .primary)
                     .lineLimit(1)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -220,7 +220,7 @@ private struct GoalRow: View {
 
                 GeometryReader { geometry in
                     RoundedRectangle(cornerRadius: 3)
-                        .fill(Color.accentColor.opacity(0.45))
+                        .fill(app.tint(for: goal.projectID).opacity(0.45))
                         .frame(width: max(0, geometry.size.width * (total / scale)))
                 }
                 .frame(height: 8)

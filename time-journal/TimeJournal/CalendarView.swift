@@ -112,7 +112,7 @@ struct CalendarView: View {
                         .monospacedDigit()
                         .foregroundStyle(total.seconds == 0 ? .tertiary : .secondary)
                 }
-                .foregroundStyle(isToday ? Color.accentColor : .secondary)
+                .foregroundStyle(isToday ? app.selectedTint : .secondary)
                 .frame(maxWidth: .infinity)
             }
         }
@@ -265,9 +265,9 @@ private struct BlockView: View {
         // the keyboard and to an accessibility press, not only to a mouse.
         Button { isEditing = true } label: {
             RoundedRectangle(cornerRadius: 4)
-                .fill(Color.accentColor.opacity(0.22))
+                .fill(app.tint(for: session.projectID).opacity(0.22))
                 .overlay(alignment: .leading) {
-                    Rectangle().fill(Color.accentColor).frame(width: 3)
+                    Rectangle().fill(app.tint(for: session.projectID)).frame(width: 3)
                 }
                 .overlay(alignment: .topLeading) {
                     VStack(alignment: .leading, spacing: 0) {

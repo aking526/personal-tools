@@ -188,11 +188,24 @@ These three are the ones most likely to be wrong, and the most consequential if 
 - [ ] Deleting a project names its goals in the confirm button.
 - [ ] After the first change in this version, `store.json.pre-goals` sits beside `store.json`.
 
+## Project colors and icons
+
+- [ ] The icon beside the project name opens color and icon choices; a click applies at once.
+      **Color and Icon…** in the project menu opens the same popover.
+- [ ] The project menu shows each project's icon, and a checkmark on the selected one.
+- [ ] A chosen color shows on Start, the running clock, day bars, calendar blocks, task and goal
+      play buttons, and the menu bar panel. Stop stays red.
+- [ ] Switching project recolors the window. A timer running on another project keeps its own color.
+- [ ] While a project with a chosen icon is running, the menu bar shows the icon and the clock.
+- [ ] **Reset to Default** brings back the system accent and the folder icon.
+- [ ] Colors and icons survive quitting and reopening.
+
 ## Appearance
 
 - [ ] Switch System Settings → Appearance between Light and Dark with the app open: text stays
       legible in both, nothing is hardcoded to one.
-- [ ] Changing the system accent color recolors the bars, the running stopwatch, and Start.
+- [ ] For a project with no chosen color, changing the system accent color recolors the bars, the
+      running stopwatch, and Start.
 - [ ] Resizing to minimum clips or overlaps nothing.
 - [ ] The empty state (no projects at all) reads sensibly rather than as a bare skeleton.
 

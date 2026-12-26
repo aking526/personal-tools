@@ -28,6 +28,11 @@ struct TimeJournalApp: App {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .accessibilityLabel("Time log problem")
                     }
+                    // The running project's icon, once one has been chosen for it.
+                    if app.loadError == nil,
+                       let icon = app.store.running.flatMap({ app.project($0.projectID) })?.icon {
+                        Image(systemName: icon)
+                    }
                     Text(Format.clock(app.elapsed))
                         .monospacedDigit()
                 }

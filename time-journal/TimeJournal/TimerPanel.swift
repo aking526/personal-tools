@@ -86,13 +86,14 @@ struct TimerPanel: View {
             Text(Format.clock(app.elapsed))
                 .font(.system(size: 46, weight: .thin))
                 .monospacedDigit()
-                .foregroundStyle(app.isRunning ? Color.accentColor : .secondary)
+                .foregroundStyle(app.isRunning ? app.tint(for: app.store.running?.projectID) : .secondary)
 
             // The one thing that separates a session started from the task list from a plain Start.
             // Drawn under the clock rather than as a column of its own, because it describes that
             // clock: when there is no task behind the running session, there is nothing here at all.
             if let todo = app.runningTodo {
                 TaskChip(title: todo.title,
+                         tint: app.tint(for: todo.projectID),
                          help: "Started from the task list — the task's title becomes this session's note")
             }
 
@@ -116,7 +117,7 @@ struct TimerPanel: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .tint(app.isRunning ? .red : .accentColor)
+            .tint(app.isRunning ? .red : app.selectedTint)
             .disabled(app.selectedProject == nil)
         }
     }
@@ -296,7 +297,7 @@ struct SessionRow: View {
             // note, so naming it again would just print the same words twice. Hovering says which
             // task, and clicking the row opens the editor where the link can be changed.
             if showsTask, let todo = session.todoID.flatMap({ app.todo($0) }) {
-                TaskChip(title: todo.title, showsTitle: false)
+                TaskChip(title: todo.title, tint: app.tint(for: session.projectID), showsTitle: false)
                     .padding(.top, wrapNotes ? 2 : 0)
             }
 

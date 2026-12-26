@@ -21,15 +21,19 @@ struct MenuBarPanel: View {
 
             if let running = app.store.running,
                let project = app.store.projects.first(where: { $0.id == running.projectID }) {
-                Text(project.name)
-                    .font(.headline)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Image(systemName: project.symbol)
+                        .foregroundStyle(project.tint)
+                    Text(project.name)
+                        .lineLimit(1)
+                }
+                .font(.headline)
                 // Which task this time belongs to, when it belongs to one. The menu bar's own label is
                 // too narrow for a title, so it goes here, where the running session is described.
                 if let todo = app.runningTodo {
                     Label(todo.title, systemImage: "checklist")
                         .font(.caption)
-                        .foregroundStyle(Color.accentColor)
+                        .foregroundStyle(project.tint)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -38,7 +42,7 @@ struct MenuBarPanel: View {
                 Text(Format.clock(app.elapsed))
                     .font(.system(size: 26, weight: .light))
                     .monospacedDigit()
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(project.tint)
                 Button {
                     // Keep the new session's editor in this popover. The main window still
                     // follows the session's project and week, but does not open a second editor.
@@ -68,7 +72,15 @@ struct MenuBarPanel: View {
                     Button {
                         app.start(projectID: project.id)
                     } label: {
-                        Label(project.name, systemImage: "play.fill").frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 6) {
+                            Image(systemName: "play.fill")
+                            Image(systemName: project.symbol)
+                                .foregroundStyle(project.tint)
+                                .frame(width: 18)
+                            Text(project.name)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .buttonStyle(.accessoryBar)
                 }

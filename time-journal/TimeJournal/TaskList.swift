@@ -43,6 +43,8 @@ struct SectionHeader: View {
 /// is the one thing a bare mark can't say for itself.
 struct TaskChip: View {
     let title: String
+    /// The color of the task's project.
+    let tint: Color
     /// Whether the title is drawn beside the mark. False where the surrounding row already names the
     /// task (a task's own disclosure) or already carries it as the note (the sessions list).
     var showsTitle = true
@@ -60,10 +62,10 @@ struct TaskChip: View {
             }
         }
         .font(.caption)
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(tint)
         .padding(.horizontal, showsTitle ? 8 : 5)
         .padding(.vertical, 3)
-        .background(Color.accentColor.opacity(0.12), in: Capsule())
+        .background(tint.opacity(0.12), in: Capsule())
         .help(help ?? title)
         .accessibilityLabel("Task: \(title)")
     }
@@ -246,7 +248,7 @@ struct TaskRow: View {
             // Accent for go and red for stop, matching the big button's own colours, so the two
             // controls can't be read as meaning different things.
             Image(systemName: isRunning ? "stop.fill" : "play.fill")
-                .foregroundStyle(isRunning ? Color.red : Color.accentColor)
+                .foregroundStyle(isRunning ? Color.red : app.tint(for: todo.projectID))
         }
         .buttonStyle(.accessoryBar)
         .frame(width: 14)
@@ -265,7 +267,7 @@ struct TaskRow: View {
     }
 
     private var titleColor: Color {
-        if isRunning { return .accentColor }
+        if isRunning { return app.tint(for: todo.projectID) }
         return todo.status == .done ? .secondary : .primary
     }
 
@@ -279,7 +281,7 @@ struct TaskRow: View {
             Text(Format.clock(app.elapsed))
                 .font(.callout)
                 .monospacedDigit()
-                .foregroundStyle(Color.accentColor)
+                .foregroundStyle(app.tint(for: todo.projectID))
         } else if !sessions.isEmpty {
             Text(Format.short(app.total(forTodo: todo.id)))
                 .font(.caption)

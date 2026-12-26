@@ -22,6 +22,33 @@ struct AppStateProjectTests {
         #expect(state.selectedProject?.name == "B")
     }
 
+    @Test func colorAndIconAreSavedAndCanBeReset() throws {
+        let state = makeState()
+        let a = state.addProject(name: "A")
+
+        state.setAppearance(a.id, color: "purple", icon: "book.fill")
+        var saved = try state.storage.load().projects[0]
+        #expect(saved.color == "purple")
+        #expect(saved.icon == "book.fill")
+
+        state.setAppearance(a.id, color: nil, icon: nil)
+        saved = try state.storage.load().projects[0]
+        #expect(saved.color == nil)
+        #expect(saved.symbol == Project.defaultIcon)
+    }
+
+    @Test func aProjectSavedWithoutColorOrIconStillLoads() throws {
+        let json = """
+        {"projects":[{"id":"8E1F2B7C-3C1A-4E55-9B7E-0A7D1C2B3A4F","name":"Old",
+                      "createdAt":"2026-01-02T03:04:05Z"}]}
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let project = try decoder.decode(Store.self, from: Data(json.utf8)).projects[0]
+        #expect(project.color == nil)
+        #expect(project.icon == nil)
+    }
+
     @Test func deleteRemovesTheProjectAndItsSessions() {
         var clock = Date(timeIntervalSince1970: 1_000_000)
         let state = makeState(now: { clock })

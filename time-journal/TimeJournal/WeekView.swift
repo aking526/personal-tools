@@ -51,7 +51,7 @@ struct WeekView: View {
 
             GeometryReader { geometry in
                 RoundedRectangle(cornerRadius: 3)
-                    .fill(isToday ? Color.accentColor : Color.accentColor.opacity(0.45))
+                    .fill(isToday ? app.selectedTint : app.selectedTint.opacity(0.45))
                     .frame(width: max(0, geometry.size.width * (day.seconds / scale)))
                     .frame(maxHeight: .infinity, alignment: .center)
             }

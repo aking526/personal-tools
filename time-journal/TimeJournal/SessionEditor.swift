@@ -111,6 +111,7 @@ struct SessionEditor: View {
         }
         .padding(16)
         .frame(width: 380)
+        .tint(app.tint(for: projectID))
         .onAppear {
             if focusNoteOnOpen {
                 DispatchQueue.main.async { isNoteFocused = true }
@@ -170,7 +171,7 @@ struct SessionEditor: View {
                         .fill(Color.primary.opacity(0.05))
                         .overlay {
                             RoundedRectangle(cornerRadius: 6)
-                                .strokeBorder(isNoteFocused ? Color.accentColor
+                                .strokeBorder(isNoteFocused ? app.tint(for: projectID)
                                                             : Color.primary.opacity(0.12))
                         }
                 }

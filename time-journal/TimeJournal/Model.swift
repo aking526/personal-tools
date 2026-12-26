@@ -4,10 +4,20 @@ nonisolated struct Project: Codable, Identifiable, Hashable {
     let id: UUID
     var name: String
     var createdAt: Date
-    init(id: UUID = UUID(), name: String, createdAt: Date) {
+    /// The chosen `ProjectColor`, by name; nil for the default. A string rather than the enum so
+    /// that a name this build doesn't know can't make the whole log unreadable.
+    var color: String?
+    /// The chosen icon's SF Symbol name; nil for the default. Both are optional so that a project
+    /// saved before they existed still decodes.
+    var icon: String?
+
+    init(id: UUID = UUID(), name: String, createdAt: Date,
+         color: String? = nil, icon: String? = nil) {
         self.id = id
         self.name = name
         self.createdAt = createdAt
+        self.color = color
+        self.icon = icon
     }
 }
 

@@ -184,6 +184,14 @@ final class AppState {
         save()
     }
 
+    /// nil puts either one back to the default.
+    func setAppearance(_ id: UUID, color: String?, icon: String?) {
+        guard let index = store.projects.firstIndex(where: { $0.id == id }) else { return }
+        store.projects[index].color = color
+        store.projects[index].icon = icon
+        save()
+    }
+
     /// For views that hold a session's `projectID` rather than the selection — the session
     /// editor names the project it is about to write to.
     func project(_ id: UUID) -> Project? {

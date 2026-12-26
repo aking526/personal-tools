@@ -7,6 +7,7 @@ struct ProjectBar: View {
     @State private var isNaming = false
     @State private var draftName = ""
     @State private var pendingDeletion: Project?
+    @State private var isStyling = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -14,20 +15,38 @@ struct ProjectBar: View {
                 Text("No projects yet")
                     .foregroundStyle(.secondary)
             } else {
+                // Beside the menu rather than inside its label, which macOS draws without color.
+                if let selected = app.selectedProject {
+                    Button {
+                        isStyling = true
+                    } label: {
+                        Image(systemName: selected.symbol)
+                            .font(.title3)
+                            .foregroundStyle(selected.tint)
+                            .frame(width: 24, height: 22)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .help("Choose this project's color and icon")
+                    .accessibilityLabel("Color and icon")
+                    .popover(isPresented: $isStyling, arrowEdge: .bottom) {
+                        ProjectStylePicker(projectID: selected.id)
+                            .environment(app)
+                    }
+                }
+
                 Menu {
                     ForEach(app.store.projects) { project in
-                        Button {
-                            app.select(project.id)
-                        } label: {
-                            if project.id == app.store.selectedProjectID {
-                                Label(project.name, systemImage: "checkmark")
-                            } else {
-                                Text(project.name)
-                            }
+                        // A toggle draws the menu's own checkmark, which leaves the label's image
+                        // for the project's icon.
+                        Toggle(isOn: Binding(get: { project.id == app.store.selectedProjectID },
+                                             set: { _ in app.select(project.id) })) {
+                            Label(project.name, systemImage: project.symbol)
                         }
                     }
                     Divider()
                     if let selected = app.selectedProject {
+                        Button("Color and Icon…") { isStyling = true }
                         Button("Delete \(selected.name)…", role: .destructive) {
                             pendingDeletion = selected
                         }

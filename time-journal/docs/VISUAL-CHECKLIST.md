@@ -167,6 +167,27 @@ These three are the ones most likely to be wrong, and the most consequential if 
 - [ ] **Quit Time Journal** quits the app.
 - [ ] Menu bar width jitter as the clock rolls over is acceptable to you.
 
+## Goals
+
+- [ ] The third segment beside the week views (a target icon) shows Goals; it survives a relaunch.
+- [ ] With no periods it reads "No periods yet."; **+** offers New Goal and New Period.
+- [ ] New Period opens with today and three months ahead; an end before the start disables Create.
+- [ ] A new goal in a period starts with the period's dates, and its date grids grey out days
+      outside the period. Changing the period in the sheet resets the dates to that period's.
+- [ ] Each row shows play, name, hours, date range and a bar; bars compare within the group, and
+      the period total is the sum of the rows.
+- [ ] Goals with no period sit under **NO PERIOD**. Switching project swaps the goals, not the periods.
+- [ ] Expanding a goal lists its sessions with dates; clicking one opens the editor.
+- [ ] A goal's play button starts the clock, turns to stop, and the stopped session's note is the
+      goal's name.
+- [ ] Under the running clock a **Goal** picker appears when the project has goals, listing those
+      active that day first. Changing it mid-session carries to the stopped session.
+- [ ] The session editor (row, calendar block, Log Time, menu bar after Stop) has the same picker.
+- [ ] Right-click a goal to edit or delete it; the period menu edits or deletes the period. Both
+      deletions show the Undo bar; a deleted period's goals move to NO PERIOD and Undo moves them back.
+- [ ] Deleting a project names its goals in the confirm button.
+- [ ] After the first change in this version, `store.json.pre-goals` sits beside `store.json`.
+
 ## Appearance
 
 - [ ] Switch System Settings → Appearance between Light and Dark with the app open: text stays

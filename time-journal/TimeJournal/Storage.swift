@@ -40,6 +40,23 @@ nonisolated struct Storage {
     func save(_ store: Store) throws {
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(),
                                                 withIntermediateDirectories: true)
-        try Self.encoder.encode(store).write(to: url, options: .atomic)
+        let data = try Self.encoder.encode(store)
+        try keepPreGoalsCopy()
+        try data.write(to: url, options: .atomic)
+    }
+
+    /// Where the last file written before goals existed is kept.
+    var preGoalsCopy: URL { url.appendingPathExtension("pre-goals") }
+
+    /// Copies a file from before goals aside, once, before it is first written over. An earlier
+    /// build drops the keys it doesn't know when it saves, so this is the way back to it. A copy
+    /// that fails stops the save: the old file is then still the only one of its kind.
+    private func keepPreGoalsCopy() throws {
+        let files = FileManager.default
+        guard !files.fileExists(atPath: preGoalsCopy.path),
+              files.fileExists(atPath: url.path) else { return }
+        let existing = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
+        guard (existing as? [String: Any])?["goals"] == nil else { return }
+        try files.copyItem(at: url, to: preGoalsCopy)
     }
 }

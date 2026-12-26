@@ -40,6 +40,20 @@ nonisolated enum Format {
         date.formatted(style(calendar).weekday(.abbreviated).month(.abbreviated).day().year())
     }
 
+    /// "Aug 9".
+    static func monthDay(_ date: Date, calendar: Calendar) -> String {
+        date.formatted(style(calendar).month(.abbreviated).day())
+    }
+
+    /// "Oct 1 – Dec 31, 2026", or "Dec 1, 2026 – Jan 31, 2027" across a year's end.
+    static func dayRange(_ start: CalendarDay, _ end: CalendarDay, calendar: Calendar) -> String {
+        let first = start.date(in: calendar)
+        let last = end.date(in: calendar)
+        let dated = style(calendar).month(.abbreviated).day()
+        let head = first.formatted(start.year == end.year ? dated : dated.year())
+        return "\(head) – \(last.formatted(dated.year()))"
+    }
+
     /// "9:30 AM", or "09:30" where the locale doesn't use a meridiem.
     static func time(_ date: Date, calendar: Calendar) -> String {
         date.formatted(Date.FormatStyle(date: .omitted,

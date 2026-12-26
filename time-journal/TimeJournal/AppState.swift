@@ -5,6 +5,8 @@ import Observation
 /// actually sat in the day.
 nonisolated enum WeekViewMode: String, CaseIterable {
     case bars, calendar
+    /// Not a drawing of the week: longer-term goals, in the same pane.
+    case goals
 }
 
 /// The folds in the right pane. A view preference for the same reason `viewMode` is one: how the
@@ -25,11 +27,17 @@ nonisolated enum Deletion: Hashable {
     /// `runningSince` is the start of the timer the task was running, so that the link comes back
     /// with it. Its sessions never lose theirs.
     case todo(Todo, index: Int, runningSince: Date?)
+    case goal(Goal, index: Int, runningSince: Date?)
+    /// `goalIDs` are the goals the period held, which deleting it left in no period.
+    case period(Period, index: Int, goalIDs: [UUID])
 
-    var projectID: UUID {
+    /// nil for a period, which every project shares.
+    var projectID: UUID? {
         switch self {
         case .session(let session, _): session.projectID
         case .todo(let todo, _, _): todo.projectID
+        case .goal(let goal, _, _): goal.projectID
+        case .period: nil
         }
     }
 }
@@ -47,6 +55,8 @@ final class AppState {
     /// Set whenever a session lands in the sessions list — by `stop()` or by `addSession` —
     /// so the list can put the cursor in its note.
     var focusSessionID: UUID?
+    /// The period picked in the Goals view. nil until one is picked; see `displayedPeriod`.
+    var displayedPeriodID: UUID?
     /// What has been deleted since launch, newest last.
     private(set) var deletions: [Deletion] = []
     /// Monday 00:00 of the week both panels are showing.
@@ -192,6 +202,7 @@ final class AppState {
         }
         store.sessions.removeAll { $0.projectID == id }
         store.todos.removeAll { $0.projectID == id }   // a task without its project has no project to run against
+        store.goals.removeAll { $0.projectID == id }   // periods stay: other projects share them
         store.projects.removeAll { $0.id == id }
         deletions.removeAll { $0.projectID == id }   // nothing left to restore them into
         if store.selectedProjectID == id {
@@ -303,6 +314,162 @@ final class AppState {
         save()
     }
 
+    // MARK: - Periods
+
+    /// Every period, earliest first.
+    var periods: [Period] {
+        store.periods.sorted { ($0.start, $0.end) < ($1.start, $1.end) }
+    }
+
+    func period(_ id: UUID) -> Period? {
+        store.periods.first { $0.id == id }
+    }
+
+    /// The picked period; failing that the one today falls in, and failing that the latest.
+    var displayedPeriod: Period? {
+        if let id = displayedPeriodID, let period = period(id) { return period }
+        let today = CalendarDay(now(), calendar: calendar)
+        return periods.last { $0.contains(today) } ?? periods.last
+    }
+
+    /// nil when refused: a period needs a name, and can't end before it starts.
+    @discardableResult
+    func addPeriod(name: String, start: CalendarDay, end: CalendarDay) -> Period? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, start <= end else { return nil }
+        let period = Period(name: trimmed, start: start, end: end)
+        store.periods.append(period)
+        displayedPeriodID = period.id
+        save()
+        return period
+    }
+
+    /// Its goals move with it: one that spanned the whole period still does, and a narrowed one is
+    /// trimmed to fit.
+    func updatePeriod(_ id: UUID, name: String, start: CalendarDay, end: CalendarDay) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, start <= end,
+              let index = store.periods.firstIndex(where: { $0.id == id }) else { return }
+        let old = store.periods[index]
+        let new = Period(id: id, name: trimmed, start: start, end: end)
+        store.periods[index] = new
+        for goal in store.goals.indices where store.goals[goal].periodID == id {
+            if store.goals[goal].start == old.start && store.goals[goal].end == old.end {
+                (store.goals[goal].start, store.goals[goal].end) = (start, end)
+            } else {
+                store.goals[goal].fit(into: new)
+            }
+        }
+        save()
+    }
+
+    /// Its goals stay, in no period.
+    func deletePeriod(_ id: UUID) {
+        guard let index = store.periods.firstIndex(where: { $0.id == id }) else { return }
+        let goalIDs = store.goals.filter { $0.periodID == id }.map(\.id)
+        deletions.append(.period(store.periods[index], index: index, goalIDs: goalIDs))
+        for goal in store.goals.indices where store.goals[goal].periodID == id {
+            store.goals[goal].periodID = nil
+        }
+        store.periods.remove(at: index)
+        save()
+    }
+
+    // MARK: - Goals
+
+    func goal(_ id: UUID) -> Goal? {
+        store.goals.first { $0.id == id }
+    }
+
+    /// Any project's goals, in creation order.
+    func goals(for projectID: UUID) -> [Goal] {
+        store.goals.filter { $0.projectID == projectID }
+    }
+
+    /// The selected project's goals in one period, or in none when `periodID` is nil.
+    func goals(inPeriod periodID: UUID?) -> [Goal] {
+        guard let projectID = store.selectedProjectID else { return [] }
+        return goals(for: projectID).filter { $0.periodID == periodID }
+    }
+
+    func goalCount(for projectID: UUID) -> Int {
+        store.goals.count { $0.projectID == projectID }
+    }
+
+    /// A project's goals as a picker lists them: those whose dates include the session's day, then
+    /// the rest. Any of them can be picked.
+    func goalChoices(for projectID: UUID, on date: Date) -> (active: [Goal], other: [Goal]) {
+        let day = CalendarDay(date, calendar: calendar)
+        let all = goals(for: projectID)
+        return (all.filter { $0.contains(day) }, all.filter { !$0.contains(day) })
+    }
+
+    var runningGoal: Goal? {
+        store.running?.goalID.flatMap { goal($0) }
+    }
+
+    /// Every session filed under this goal, newest first, whatever its date.
+    func sessions(forGoal id: UUID) -> [Session] {
+        store.sessions.filter { $0.goalID == id }.sorted { $0.start > $1.start }
+    }
+
+    func total(forGoal id: UUID) -> TimeInterval {
+        store.sessions.reduce(0) { total, session in
+            session.goalID == id ? total + session.duration : total
+        }
+    }
+
+    /// The sum of the goal rows shown for a period.
+    func total(inPeriod periodID: UUID?) -> TimeInterval {
+        goals(inPeriod: periodID).reduce(0) { $0 + total(forGoal: $1.id) }
+    }
+
+    /// Adds a goal to the selected project. In a period, dates left nil are the period's, and dates
+    /// given are held inside it. Outside one, both are needed. nil when refused.
+    @discardableResult
+    func addGoal(name: String, periodID: UUID? = nil,
+                 start: CalendarDay? = nil, end: CalendarDay? = nil) -> Goal? {
+        guard let projectID = store.selectedProjectID else { return nil }
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let period = periodID.flatMap { self.period($0) }
+        guard !trimmed.isEmpty,
+              let start = start ?? period?.start,
+              let end = end ?? period?.end,
+              start <= end else { return nil }
+        var goal = Goal(projectID: projectID, periodID: period?.id, name: trimmed,
+                        start: start, end: end, createdAt: now())
+        if let period { goal.fit(into: period) }
+        store.goals.append(goal)
+        save()
+        return goal
+    }
+
+    func updateGoal(_ id: UUID, name: String, periodID: UUID?,
+                    start: CalendarDay, end: CalendarDay) {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, start <= end,
+              let index = store.goals.firstIndex(where: { $0.id == id }) else { return }
+        let period = periodID.flatMap { self.period($0) }
+        var goal = store.goals[index]
+        goal.name = trimmed
+        goal.periodID = period?.id
+        (goal.start, goal.end) = (start, end)
+        if let period { goal.fit(into: period) }
+        store.goals[index] = goal
+        save()
+    }
+
+    /// As with a task: its sessions are kept, and so is a timer running toward it. The sessions
+    /// keep the id, which names nothing until an undo brings the goal back.
+    func deleteGoal(_ id: UUID) {
+        guard let index = store.goals.firstIndex(where: { $0.id == id }) else { return }
+        let runningSince = store.running?.goalID == id ? store.running?.start : nil
+        deletions.append(.goal(store.goals[index], index: index, runningSince: runningSince))
+        if store.running?.goalID == id { store.running?.goalID = nil }
+        store.goals.remove(at: index)
+        save()
+    }
+
     // MARK: - Timer
 
     func start(projectID: UUID) {
@@ -325,10 +492,24 @@ final class AppState {
         start(projectID: todo.projectID, todoID: todo.id)
     }
 
-    private func start(projectID: UUID, todoID: UUID?) {
+    /// Starts a session toward a goal, in the goal's project.
+    func start(goalID: UUID) {
+        guard let goal = goal(goalID) else { return }
+        start(projectID: goal.projectID, todoID: nil, goalID: goal.id)
+    }
+
+    /// Files the running session under a goal, or under none. A goal of another project is refused.
+    func setRunningGoal(_ goalID: UUID?) {
+        guard let running = store.running else { return }
+        if let goalID, goal(goalID)?.projectID != running.projectID { return }
+        store.running?.goalID = goalID
+        save()
+    }
+
+    private func start(projectID: UUID, todoID: UUID?, goalID: UUID? = nil) {
         if store.running != nil { stop() }
         store.selectedProjectID = projectID   // both panels must describe the same project
-        store.running = Running(projectID: projectID, start: now(), todoID: todoID)
+        store.running = Running(projectID: projectID, start: now(), todoID: todoID, goalID: goalID)
         tickNow = now()
         startTicking()
         save()
@@ -349,8 +530,10 @@ final class AppState {
             // typing extends it instead of wiping it. A task deleted mid-session contributes
             // nothing, which is why the lookup is by id here rather than trusted from the timer.
             let todo = running.todoID.flatMap { id in store.todos.first { $0.id == id } }
+            let goal = running.goalID.flatMap { goal($0) }
             let session = Session(projectID: running.projectID, start: running.start, end: ended,
-                                  note: todo?.title ?? "", todoID: todo?.id)
+                                  note: todo?.title ?? goal?.name ?? "",
+                                  todoID: todo?.id, goalID: goal?.id)
             store.sessions.append(session)
             stoppedSession = session
             focusSessionID = focusNote ? session.id : nil
@@ -401,11 +584,12 @@ final class AppState {
     /// looked up rather than trusted: one deleted while the popover was open leaves no dangling link.
     @discardableResult
     func addSession(projectID: UUID, start: Date, end: Date, note: String = "",
-                    todoID: UUID? = nil) -> Session {
+                    todoID: UUID? = nil, goalID: UUID? = nil) -> Session {
         let todo = todoID.flatMap { id in store.todos.first { $0.id == id } }
+        let goal = goalID.flatMap { goal($0) }
         let session = Session(projectID: projectID, start: start, end: end,
-                              note: note.isEmpty ? (todo?.title ?? "") : note,
-                              todoID: todo?.id)
+                              note: note.isEmpty ? (todo?.title ?? goal?.name ?? "") : note,
+                              todoID: todo?.id, goalID: goal?.id)
         store.sessions.append(session)
         store.selectedProjectID = projectID
         displayedWeekStart = Week.start(of: start, calendar: calendar)
@@ -441,8 +625,23 @@ final class AppState {
             if let runningSince, store.running?.start == runningSince, store.running?.todoID == nil {
                 store.running?.todoID = todo.id
             }
+        case .goal(let goal, let index, let runningSince):
+            store.goals.insert(goal, at: min(index, store.goals.count))
+            if let periodID = goal.periodID { displayedPeriodID = periodID }
+            if let runningSince, store.running?.start == runningSince, store.running?.goalID == nil {
+                store.running?.goalID = goal.id
+            }
+        case .period(let period, let index, let goalIDs):
+            store.periods.insert(period, at: min(index, store.periods.count))
+            displayedPeriodID = period.id
+            // Only goals still in no period: one since moved elsewhere stays where it was put.
+            for goal in store.goals.indices
+            where goalIDs.contains(store.goals[goal].id) && store.goals[goal].periodID == nil {
+                store.goals[goal].periodID = period.id
+                store.goals[goal].fit(into: period)
+            }
         }
-        store.selectedProjectID = deletion.projectID
+        if let projectID = deletion.projectID { store.selectedProjectID = projectID }
         save()
     }
 

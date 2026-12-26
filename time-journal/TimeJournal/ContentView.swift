@@ -12,6 +12,7 @@ struct ContentView: View {
                     switch app.viewMode {
                     case .bars: WeekView()
                     case .calendar: CalendarView()
+                    case .goals: GoalsView()
                     }
                 }
                 .frame(minWidth: app.viewMode == .calendar ? 380 : 320, idealWidth: 400)

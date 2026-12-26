@@ -4,7 +4,6 @@ nonisolated struct Project: Codable, Identifiable, Hashable {
     let id: UUID
     var name: String
     var createdAt: Date
-
     init(id: UUID = UUID(), name: String, createdAt: Date) {
         self.id = id
         self.name = name
@@ -44,6 +43,113 @@ nonisolated struct Todo: Codable, Identifiable, Hashable {
     }
 }
 
+/// A date on the calendar, with no time of day and no time zone: a period that ends on the 31st
+/// still ends on the 31st after a flight. Stored as "2026-10-01".
+///
+/// Always Gregorian, whatever calendar the Mac is set to, so the file means the same thing everywhere.
+/// The `calendar` arguments below contribute only their time zone.
+nonisolated struct CalendarDay: Codable, Hashable, Comparable {
+    let year: Int
+    let month: Int
+    let day: Int
+
+    init(year: Int, month: Int, day: Int) {
+        self.year = year
+        self.month = month
+        self.day = day
+    }
+
+    init(_ date: Date, calendar: Calendar) {
+        let parts = Self.gregorian(calendar).dateComponents([.year, .month, .day], from: date)
+        self.init(year: parts.year ?? 1, month: parts.month ?? 1, day: parts.day ?? 1)
+    }
+
+    /// Noon on this day, so that a clock change at midnight can't move it onto a neighbour.
+    func date(in calendar: Calendar) -> Date {
+        let parts = DateComponents(year: year, month: month, day: day, hour: 12)
+        return Self.gregorian(calendar).date(from: parts) ?? .distantPast
+    }
+
+    static func < (a: CalendarDay, b: CalendarDay) -> Bool {
+        (a.year, a.month, a.day) < (b.year, b.month, b.day)
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let text = try container.decode(String.self)
+        let parts = text.split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else {
+            throw DecodingError.dataCorruptedError(in: container,
+                                                   debugDescription: "Not a yyyy-MM-dd day: \(text)")
+        }
+        self.init(year: parts[0], month: parts[1], day: parts[2])
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(String(format: "%04d-%02d-%02d", year, month, day))
+    }
+
+    private static func gregorian(_ calendar: Calendar) -> Calendar {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        return gregorian
+    }
+}
+
+/// A named stretch of days that goals can be grouped under. Shared by every project.
+nonisolated struct Period: Codable, Identifiable, Hashable {
+    let id: UUID
+    var name: String
+    var start: CalendarDay
+    var end: CalendarDay
+
+    init(id: UUID = UUID(), name: String, start: CalendarDay, end: CalendarDay) {
+        self.id = id
+        self.name = name
+        self.start = start
+        self.end = end
+    }
+
+    func contains(_ day: CalendarDay) -> Bool { start <= day && day <= end }
+}
+
+/// A longer-term aim within one project. Sessions are filed under it by hand or by starting from
+/// it; its dates never claim a session on their own.
+nonisolated struct Goal: Codable, Identifiable, Hashable {
+    let id: UUID
+    var projectID: UUID
+    /// nil for a goal in no period.
+    var periodID: UUID?
+    var name: String
+    var start: CalendarDay
+    var end: CalendarDay
+    var createdAt: Date
+
+    init(id: UUID = UUID(), projectID: UUID, periodID: UUID? = nil, name: String,
+         start: CalendarDay, end: CalendarDay, createdAt: Date) {
+        self.id = id
+        self.projectID = projectID
+        self.periodID = periodID
+        self.name = name
+        self.start = start
+        self.end = end
+        self.createdAt = createdAt
+    }
+
+    func contains(_ day: CalendarDay) -> Bool { start <= day && day <= end }
+
+    /// A goal's dates may be narrower than its period's, never wider. Dates with no day in common
+    /// with the period become the period's own.
+    mutating func fit(into period: Period) {
+        if end < period.start || start > period.end {
+            (start, end) = (period.start, period.end)
+        } else {
+            (start, end) = (max(start, period.start), min(end, period.end))
+        }
+    }
+}
+
 nonisolated struct Session: Codable, Identifiable, Hashable {
     let id: UUID
     var projectID: UUID
@@ -56,15 +162,18 @@ nonisolated struct Session: Codable, Identifiable, Hashable {
     /// decoding uses `decodeIfPresent` for optionals. It does NOT fall back to a property's
     /// default value for a missing non-optional key — see `Store.init(from:)`.
     var todoID: UUID?
+    /// The goal this session counts toward, if any. Optional for the same reason as `todoID`.
+    var goalID: UUID?
 
     init(id: UUID = UUID(), projectID: UUID, start: Date, end: Date, note: String = "",
-         todoID: UUID? = nil) {
+         todoID: UUID? = nil, goalID: UUID? = nil) {
         self.id = id
         self.projectID = projectID
         self.start = start
         self.end = end
         self.note = note
         self.todoID = todoID
+        self.goalID = goalID
     }
 
     var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
@@ -79,26 +188,33 @@ nonisolated struct Running: Codable, Hashable {
     /// An optional `var` already gets a default of nil in the memberwise init, so
     /// `Running(projectID:start:)` keeps working unchanged.
     var todoID: UUID?
+    /// The goal the running session will count toward; `stop()` copies it onto the session.
+    var goalID: UUID?
 }
 
 nonisolated struct Store: Codable {
     var projects: [Project]
     var sessions: [Session]
     var todos: [Todo]
+    var periods: [Period]
+    var goals: [Goal]
     var running: Running?
     var selectedProjectID: UUID?
 
     /// The on-disk schema, spelled out because `init(from:)` below is hand-written. This list is
     /// the contract with every store.json already on disk, so it is worth reading at a glance.
     private enum CodingKeys: String, CodingKey {
-        case projects, sessions, todos, running, selectedProjectID
+        case projects, sessions, todos, periods, goals, running, selectedProjectID
     }
 
     init(projects: [Project] = [], sessions: [Session] = [], todos: [Todo] = [],
+         periods: [Period] = [], goals: [Goal] = [],
          running: Running? = nil, selectedProjectID: UUID? = nil) {
         self.projects = projects
         self.sessions = sessions
         self.todos = todos
+        self.periods = periods
+        self.goals = goals
         self.running = running
         self.selectedProjectID = selectedProjectID
     }
@@ -118,6 +234,8 @@ nonisolated struct Store: Codable {
         projects          = try container.decodeIfPresent([Project].self, forKey: .projects) ?? []
         sessions          = try container.decodeIfPresent([Session].self, forKey: .sessions) ?? []
         todos             = try container.decodeIfPresent([Todo].self, forKey: .todos) ?? []
+        periods           = try container.decodeIfPresent([Period].self, forKey: .periods) ?? []
+        goals             = try container.decodeIfPresent([Goal].self, forKey: .goals) ?? []
         running           = try container.decodeIfPresent(Running.self, forKey: .running)
         selectedProjectID = try container.decodeIfPresent(UUID.self, forKey: .selectedProjectID)
     }

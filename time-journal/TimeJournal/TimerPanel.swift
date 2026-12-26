@@ -96,6 +96,18 @@ struct TimerPanel: View {
                          help: "Started from the task list — the task's title becomes this session's note")
             }
 
+            if let running = app.store.running, !app.goals(for: running.projectID).isEmpty {
+                HStack(spacing: 8) {
+                    Text("Goal")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                    GoalPicker(projectID: running.projectID, day: running.start,
+                               selection: Binding(get: { app.store.running?.goalID },
+                                                  set: { app.setRunningGoal($0) }))
+                        .fixedSize()
+                }
+            }
+
             Button(action: toggle) {
                 Label(app.isRunning ? "Stop" : "Start",
                       systemImage: app.isRunning ? "stop.fill" : "play.fill")
@@ -256,16 +268,20 @@ struct SessionRow: View {
     /// Whether the row marks the task the session is linked to, if any. False inside a task's own
     /// disclosure, where every row is already underneath that task and a mark would say nothing.
     var showsTask = true
+    /// Whether the row names the date rather than just the weekday, for lists that span weeks.
+    var showsDate = false
     @Binding var isEditing: Bool
     let focusNoteOnOpen: Bool
     let onEdit: (Bool) -> Void
 
     var body: some View {
         HStack(alignment: wrapNotes ? .top : .center, spacing: 10) {
-            Text(Format.weekday(session.start, calendar: app.calendar))
+            Text(showsDate
+                 ? Format.monthDay(session.start, calendar: app.calendar)
+                 : Format.weekday(session.start, calendar: app.calendar))
                 .font(.caption)
                 .foregroundStyle(.tertiary)
-                .frame(width: 32, alignment: .leading)
+                .frame(width: showsDate ? 46 : 32, alignment: .leading)
                 .padding(.top, wrapNotes ? 2 : 0)
 
             Text(session.note.isEmpty ? "What did you do?" : session.note)

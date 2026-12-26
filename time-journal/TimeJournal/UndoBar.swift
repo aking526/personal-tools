@@ -39,6 +39,10 @@ struct UndoBar: View {
             session.note.isEmpty ? "Session deleted" : "Deleted “\(session.note)”"
         case .todo(let todo, _, _):
             "Deleted task “\(todo.title)”"
+        case .goal(let goal, _, _):
+            "Deleted goal “\(goal.name)”"
+        case .period(let period, _, _):
+            "Deleted period “\(period.name)”"
         }
     }
 }

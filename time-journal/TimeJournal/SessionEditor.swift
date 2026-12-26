@@ -27,6 +27,8 @@ struct SessionEditor: View {
     /// so tagging it to one is a label on the session rather than something it was born with. nil for
     /// a plain Log Time and for any session that was never about one task.
     @State private var todoID: UUID?
+    /// The goal this session counts toward, changed by the picker under the task's.
+    @State private var goalID: UUID?
     /// When true (post-stop annotate / Log Time on a task), keep the note field focused and
     /// put the caret at the end so typing doesn't wipe an existing note. When false (a click
     /// on a row or calendar block, Edit Times…), refuse AppKit's automatic first-responder so
@@ -48,6 +50,7 @@ struct SessionEditor: View {
         self.savesNoteOnDisappear = savesNoteOnDisappear
         self.onFinish = onFinish
         _todoID = State(initialValue: session.todoID)
+        _goalID = State(initialValue: session.goalID)
         _start = State(initialValue: session.start)
         _end = State(initialValue: session.end)
         _note = State(initialValue: session.note)
@@ -83,6 +86,10 @@ struct SessionEditor: View {
             noteField
 
             taskRow
+
+            if !app.goals(for: projectID).isEmpty {
+                goalRow
+            }
 
             Divider()
 
@@ -203,6 +210,22 @@ struct SessionEditor: View {
         }
     }
 
+    /// Which goal this session counts toward. Goals active on the session's day come first, and any
+    /// of the project's can be picked.
+    private var goalRow: some View {
+        HStack(spacing: 10) {
+            Text("Goal")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(width: labelWidth, alignment: .leading)
+
+            GoalPicker(projectID: projectID, day: start, selection: $goalID)
+                .frame(maxWidth: 220, alignment: .leading)
+
+            Spacer(minLength: 0)
+        }
+    }
+
     private func row(_ field: Field, label: String, date: Binding<Date>) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
@@ -284,10 +307,11 @@ struct SessionEditor: View {
                     updated.end = end
                     updated.note = note
                     updated.todoID = todoID
+                    updated.goalID = goalID
                     app.updateSession(updated)
                 } else {
                     app.addSession(projectID: projectID, start: start, end: end, note: note,
-                                   todoID: todoID)
+                                   todoID: todoID, goalID: goalID)
                 }
                 finish()
             }

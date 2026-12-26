@@ -81,13 +81,16 @@ struct ProjectBar: View {
     }
 
     /// Names everything the confirm is about to destroy. The sessions are the irreplaceable part; the
-    /// tasks go too, because a task whose project is gone has nothing left to run against. With no
-    /// tasks the sentence is word-for-word what it was before tasks existed.
+    /// tasks and goals go too, because neither means anything without its project. With neither, the
+    /// sentence is word-for-word what it was before tasks existed.
     private func deleteLabel(for project: Project) -> String {
-        let sessions = app.sessionCount(for: project.id)
+        func count(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
+        var parts = [count(app.sessionCount(for: project.id), "Session")]
         let tasks = app.todoCount(for: project.id)
-        let sessionText = "\(sessions) Session\(sessions == 1 ? "" : "s")"
-        guard tasks > 0 else { return "Delete Project and \(sessionText)" }
-        return "Delete Project, \(sessionText) and \(tasks) Task\(tasks == 1 ? "" : "s")"
+        if tasks > 0 { parts.append(count(tasks, "Task")) }
+        let goals = app.goalCount(for: project.id)
+        if goals > 0 { parts.append(count(goals, "Goal")) }
+        guard parts.count > 1 else { return "Delete Project and \(parts[0])" }
+        return "Delete Project, \(parts.dropLast().joined(separator: ", ")) and \(parts[parts.count - 1])"
     }
 }

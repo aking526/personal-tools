@@ -18,6 +18,12 @@ struct ContentView: View {
                 TimerPanel()
                     .frame(minWidth: 300, idealWidth: 420)
             }
+            if !app.deletions.isEmpty {
+                Divider()
+                UndoBar(usesShortcut: true)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 8)
+            }
         }
         .frame(minWidth: 720, minHeight: 460)
         .alert("Time Log Problem",

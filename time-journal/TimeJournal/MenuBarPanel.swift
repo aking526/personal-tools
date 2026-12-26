@@ -79,6 +79,11 @@ struct MenuBarPanel: View {
                 projectTotals(for: project)
             }
 
+            if !app.deletions.isEmpty {
+                Divider()
+                UndoBar()
+            }
+
             Divider()
             Button {
                 openWindow(id: "main", value: "main")

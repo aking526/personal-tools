@@ -301,7 +301,7 @@ private struct BlockView: View {
                 Button("Delete Session", role: .destructive) { app.deleteSession(session.id) }
             }
             .popover(isPresented: $isEditing, arrowEdge: .trailing) {
-                SessionEditor(session: session)
+                SessionEditor(session: session, savesNoteOnDisappear: true)
                     .environment(app)
             }
     }

@@ -118,6 +118,11 @@ These three are the ones most likely to be wrong, and the most consequential if 
       the calendar block. This is the reason the field exists; it used to be times-only.
 - [ ] Adding a note while logging time manually carries it into the new row.
 - [ ] Dismissing with Escape rather than Save discards the note edit along with the time edits.
+- [ ] Clicking outside the popover keeps a typed title, from a list row or a calendar block.
+      Time and task edits still need Save.
+- [ ] After Stop, the title has the cursor at its end and nothing is highlighted.
+- [ ] Deleting a session or task shows a bar with **Undo** (also Cmd-Z) at the bottom of the
+      window and in the menu bar. Undo puts it back; × dismisses the bar.
 - [ ] **Neither date reads with a gap in it** — "Sun, Aug 9, 2026", never "8/ 9/2026". The
       numeric field macOS draws is what put the space there, so the day is now a button.
 - [ ] Clicking a day button drops a month grid below that row; picking a date closes it again

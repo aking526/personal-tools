@@ -18,6 +18,22 @@ nonisolated enum PaneSection: String, CaseIterable {
     case tasks, inProgress, done, sessions
 }
 
+/// Something the user deleted, with what it takes to put it back. Held in memory only: the log on
+/// disk already reflects the deletion, so quitting the app is what makes it final.
+nonisolated enum Deletion: Hashable {
+    case session(Session, index: Int)
+    /// `runningSince` is the start of the timer the task was running, so that the link comes back
+    /// with it. Its sessions never lose theirs.
+    case todo(Todo, index: Int, runningSince: Date?)
+
+    var projectID: UUID {
+        switch self {
+        case .session(let session, _): session.projectID
+        case .todo(let todo, _, _): todo.projectID
+        }
+    }
+}
+
 /// The single mutable object and the single writer. Views read it and call its methods;
 /// no view touches Storage directly.
 @Observable
@@ -31,6 +47,8 @@ final class AppState {
     /// Set whenever a session lands in the sessions list — by `stop()` or by `addSession` —
     /// so the list can put the cursor in its note.
     var focusSessionID: UUID?
+    /// What has been deleted since launch, newest last.
+    private(set) var deletions: [Deletion] = []
     /// Monday 00:00 of the week both panels are showing.
     var displayedWeekStart: Date
     /// Which drawing of the week the left pane shows. A view preference, not user data —
@@ -175,6 +193,7 @@ final class AppState {
         store.sessions.removeAll { $0.projectID == id }
         store.todos.removeAll { $0.projectID == id }   // a task without its project has no project to run against
         store.projects.removeAll { $0.id == id }
+        deletions.removeAll { $0.projectID == id }   // nothing left to restore them into
         if store.selectedProjectID == id {
             store.selectedProjectID = store.projects.first?.id
         }
@@ -276,8 +295,11 @@ final class AppState {
     /// falsify the week — and leaves a timer it started running, because deleting the task says
     /// nothing about the clock. Only the dangling link goes, so nothing draws a task that is gone.
     func deleteTodo(_ id: UUID) {
+        guard let index = store.todos.firstIndex(where: { $0.id == id }) else { return }
+        let runningSince = store.running?.todoID == id ? store.running?.start : nil
+        deletions.append(.todo(store.todos[index], index: index, runningSince: runningSince))
         if store.running?.todoID == id { store.running?.todoID = nil }
-        store.todos.removeAll { $0.id == id }
+        store.todos.remove(at: index)
         save()
     }
 
@@ -399,8 +421,33 @@ final class AppState {
     }
 
     func deleteSession(_ id: UUID) {
-        store.sessions.removeAll { $0.id == id }
+        guard let index = store.sessions.firstIndex(where: { $0.id == id }) else { return }
+        deletions.append(.session(store.sessions[index], index: index))
+        store.sessions.remove(at: index)
         save()
+    }
+
+    // MARK: - Undo
+
+    /// Puts back the most recent deletion, and brings it into view.
+    func undoDelete() {
+        guard let deletion = deletions.popLast() else { return }
+        switch deletion {
+        case .session(let session, let index):
+            store.sessions.insert(session, at: min(index, store.sessions.count))
+            displayedWeekStart = Week.start(of: session.start, calendar: calendar)
+        case .todo(let todo, let index, let runningSince):
+            store.todos.insert(todo, at: min(index, store.todos.count))
+            if let runningSince, store.running?.start == runningSince, store.running?.todoID == nil {
+                store.running?.todoID = todo.id
+            }
+        }
+        store.selectedProjectID = deletion.projectID
+        save()
+    }
+
+    func dismissUndo() {
+        deletions.removeAll()
     }
 
     // MARK: - Week navigation

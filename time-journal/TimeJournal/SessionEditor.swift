@@ -13,7 +13,8 @@ struct SessionEditor: View {
     @State private var end: Date
     @State private var note: String
     @FocusState private var isNoteFocused: Bool
-    @State private var refusedInitialFocus = false
+    /// The note as the popover opened with it, so that closing saves only what was typed here.
+    @State private var initialNote: String
     /// Which row has its month grid open, if either. It lives here rather than in the row so
     /// that opening one closes the other — two grids at once would make the popover taller
     /// than the calendar it sits over.
@@ -26,13 +27,13 @@ struct SessionEditor: View {
     /// so tagging it to one is a label on the session rather than something it was born with. nil for
     /// a plain Log Time and for any session that was never about one task.
     @State private var todoID: UUID?
-    /// When true (notes-list click / post-stop annotate), keep the note field focused and
-    /// move the caret to the end so typing doesn't wipe an existing note. When false
-    /// (calendar / Edit Times / Log Time), refuse AppKit's automatic first-responder so the
-    /// note isn't selected for someone who opened the popover to adjust times.
+    /// When true (post-stop annotate / Log Time on a task), keep the note field focused and
+    /// put the caret at the end so typing doesn't wipe an existing note. When false (a click
+    /// on a row or calendar block, Edit Times…), refuse AppKit's automatic first-responder so
+    /// the note isn't selected for someone who opened the popover to read or adjust times.
     private let focusNoteOnOpen: Bool
     /// The menu bar embeds this editor and returns to its project list after Save/Delete.
-    /// Window callers keep the usual popover dismissal and discard-on-close behavior.
+    /// Window callers keep the usual popover dismissal.
     private var onFinish: (() -> Void)? = nil
     private var savesNoteOnDisappear = false
     @State private var didFinish = false
@@ -50,6 +51,7 @@ struct SessionEditor: View {
         _start = State(initialValue: session.start)
         _end = State(initialValue: session.end)
         _note = State(initialValue: session.note)
+        _initialNote = State(initialValue: session.note)
     }
 
     /// `note` is passed in rather than defaulted here because the only caller that has one — a task
@@ -66,6 +68,7 @@ struct SessionEditor: View {
         _start = State(initialValue: start)
         _end = State(initialValue: end)
         _note = State(initialValue: note)
+        _initialNote = State(initialValue: note)
     }
 
     private var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
@@ -107,38 +110,39 @@ struct SessionEditor: View {
             }
         }
         .onDisappear {
-            // Preserve the menu bar's quick-note behavior when clicking away. Time/task
-            // changes require Save; never overwrite a saved edit or restore a deleted entry.
-            guard savesNoteOnDisappear, !didFinish, let session,
+            // Clicking away keeps a typed title. Time/task changes require Save; never
+            // overwrite a saved edit or restore a deleted entry.
+            guard savesNoteOnDisappear, !didFinish, note != initialNote, let session,
                   var current = app.store.sessions.first(where: { $0.id == session.id }),
                   current.note != note else { return }
             current.note = note
             app.updateSession(current)
         }
-        // AppKit hands first responder to the first text field in a popover, and a text field
-        // selects everything it holds when it gets it — so this opened with the whole note
-        // highlighted, one keystroke from being wiped by someone who came to read the times.
-        // Nothing can be clicked before the popover exists, so the first focus it ever sees is
-        // that automatic one. Refuse it unless the caller asked for note focus; in that case
-        // keep focus but move the caret to the end so typing extends the note.
-        // Pre-empting with `defaultFocus` / `.task` does not work: both run before SwiftUI assigns.
-        .onChange(of: isNoteFocused) { _, focused in
-            guard focused, !refusedInitialFocus else { return }
-            refusedInitialFocus = true
-            if focusNoteOnOpen {
-                DispatchQueue.main.async { placeCaretAtEndOfNote() }
-            } else {
-                isNoteFocused = false
+        .background { InitialNoteFocus(keepFocus: focusNoteOnOpen) }
+        .background {
+            // Since clicking away now keeps the title, Escape is the way to back out of an
+            // edit. This covers Escape when no field has focus; the title field has its own.
+            if discardsOnEscape {
+                Button("Discard changes", action: discard)
+                .keyboardShortcut(.cancelAction)
+                .opacity(0)
+                .accessibilityHidden(true)
             }
         }
     }
 
-    /// AppKit's automatic first-responder selects the whole field; collapse that to a caret
-    /// after the last character so an existing note isn't one keystroke from deletion.
-    private func placeCaretAtEndOfNote() {
-        guard let editor = NSApp.keyWindow?.fieldEditor(false, for: nil) as? NSTextView else { return }
-        let end = (editor.string as NSString).length
-        editor.setSelectedRange(NSRange(location: end, length: 0))
+    /// The menu bar is left alone: there Escape closes the whole panel.
+    private var discardsOnEscape: Bool { session != nil && onFinish == nil }
+
+    /// nil leaves Escape to whatever is around the editor.
+    private var escapeFromNote: (() -> Void)? {
+        guard discardsOnEscape else { return nil }
+        return { discard() }
+    }
+
+    private func discard() {
+        didFinish = true
+        dismiss()
     }
 
     /// The note is the session's title, so it sits where a title goes and carries a title's
@@ -150,6 +154,8 @@ struct SessionEditor: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 14, weight: .medium))
                 .focused($isNoteFocused)
+                // The focused field takes Escape itself, so the button below never hears it.
+                .onExitCommand(perform: escapeFromNote)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 5)
                 .background {
@@ -296,6 +302,53 @@ struct SessionEditor: View {
             onFinish()
         } else {
             dismiss()
+        }
+    }
+}
+
+/// AppKit hands first responder to the first text field in a popover, and a text field selects
+/// everything it holds when it gets it, so the whole title opened highlighted. This watches the
+/// editor's own window for that moment (the popover may not be the key window yet) and either puts
+/// the caret after the title or, when the caller didn't ask for focus, gives the focus back.
+private struct InitialNoteFocus: NSViewRepresentable {
+    let keepFocus: Bool
+
+    func makeNSView(context: Context) -> Probe { Probe(keepFocus: keepFocus) }
+    func updateNSView(_ view: Probe, context: Context) {}
+
+    final class Probe: NSView {
+        private let keepFocus: Bool
+        /// 25 looks 20ms apart: long enough for the popover to settle, too short to get in
+        /// the way of someone selecting the title on purpose.
+        private var looksLeft = 25
+
+        init(keepFocus: Bool) {
+            self.keepFocus = keepFocus
+            super.init(frame: .zero)
+        }
+
+        required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            look()
+        }
+
+        private func look() {
+            guard looksLeft > 0, let window else { return }
+            looksLeft -= 1
+            if let editor = window.firstResponder as? NSTextView, editor.isFieldEditor {
+                if keepFocus {
+                    let length = (editor.string as NSString).length
+                    if length > 0, editor.selectedRange() == NSRange(location: 0, length: length) {
+                        editor.setSelectedRange(NSRange(location: length, length: 0))
+                    }
+                } else {
+                    window.makeFirstResponder(nil)
+                    looksLeft = 0
+                }
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.02) { [weak self] in self?.look() }
         }
     }
 }

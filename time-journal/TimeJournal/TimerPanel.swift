@@ -147,7 +147,7 @@ struct SessionsSection: View {
     @State private var isLoggingManually = false
     /// Which sessions-list row has `SessionEditor` open, if any.
     @State private var editingSessionID: UUID?
-    /// Whether that popover should autofocus the note (row click / post-stop) or not (Edit Times…).
+    /// Whether that popover should autofocus the note (post-stop) or not (row click / Edit Times…).
     @State private var focusNoteWhenEditing = true
 
     var body: some View {
@@ -302,13 +302,14 @@ struct SessionRow: View {
         }
         .padding(.vertical, 3)
         .contentShape(Rectangle())
-        .onTapGesture { onEdit(true) }
+        .onTapGesture { onEdit(false) }
         .contextMenu {
             Button("Edit Times…") { onEdit(false) }
             Button("Delete Session", role: .destructive) { app.deleteSession(session.id) }
         }
         .popover(isPresented: $isEditing, arrowEdge: .trailing) {
-            SessionEditor(session: session, focusNoteOnOpen: focusNoteOnOpen)
+            SessionEditor(session: session, focusNoteOnOpen: focusNoteOnOpen,
+                          savesNoteOnDisappear: true)
                 .environment(app)
         }
     }

@@ -26,9 +26,9 @@ These three are the ones most likely to be wrong, and the most consequential if 
 
 - [ ] Window opens at roughly 880×540, two panes below the top bar.
 - [ ] With no projects the bar reads "No projects yet".
-- [ ] **New** opens a naming alert; creating "Thesis" makes it the menu title.
-- [ ] Creating "Client" switches the title; the menu lists both, checkmark on the selected one.
-- [ ] Selecting "Thesis" from the menu switches back.
+- [ ] **New** opens a naming alert; creating "Thesis" makes it the switcher title.
+- [ ] Creating "Client" switches the title; the project list shows both, checkmark on the selected one.
+- [ ] Selecting "Thesis" from the project list switches back.
 - [ ] **Delete Thesis…** confirms with "Delete Project and 0 Sessions"; Cancel leaves it alone;
       confirming removes it and selects "Client".
 - [ ] Deleting a project **whose timer is currently running** warns that the running time will
@@ -190,9 +190,16 @@ These three are the ones most likely to be wrong, and the most consequential if 
 
 ## Project colors and icons
 
-- [ ] The icon beside the project name opens color and icon choices; a click applies at once.
-      **Color and Icon…** in the project menu opens the same popover.
-- [ ] The project menu shows each project's icon, and a checkmark on the selected one.
+- [ ] The icon, name and chevrons highlight together on hover, and a click anywhere on them opens
+      the project list.
+- [ ] Each row shows its project's icon in its color, with a checkmark on the selected one. The
+      whole row highlights and clicks, and picking one switches and closes the list.
+- [ ] With more than ten projects the list scrolls.
+- [ ] **Color and Icon…** turns the same popover into the choices; a click applies at once, the back
+      button returns to the list, and reopening starts on the list.
+- [ ] **Delete <name>…** closes the list and asks for confirmation as before.
+- [ ] With Keyboard navigation on in System Settings, Tab reaches the switcher and the rows, Space
+      picks one and Escape closes. VoiceOver reads the selected row as selected.
 - [ ] A chosen color shows on Start, the running clock, day bars, calendar blocks, task and goal
       play buttons, and the menu bar panel. Stop stays red.
 - [ ] Switching project recolors the window. A timer running on another project keeps its own color.

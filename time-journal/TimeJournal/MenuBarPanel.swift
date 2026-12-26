@@ -14,6 +14,11 @@ struct MenuBarPanel: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let problem = app.loadError {
+                problemNotice(problem)
+                Divider()
+            }
+
             if let running = app.store.running,
                let project = app.store.projects.first(where: { $0.id == running.projectID }) {
                 Text(project.name)
@@ -94,6 +99,23 @@ struct MenuBarPanel: View {
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             today = app.currentDate
         }
+    }
+
+    /// The main window's alert, for someone who never opens the window. Drawn inline because an
+    /// alert raised from a menu bar popover can dismiss the popover it belongs to. Both read
+    /// `loadError`, so dismissing either one dismisses the other.
+    private func problemNotice(_ message: String) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Time Log Problem", systemImage: "exclamationmark.triangle.fill")
+                .font(.headline)
+                .foregroundStyle(.red)
+            Text(message)
+                .font(.caption)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Dismiss") { app.loadError = nil }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func projectTotals(for project: Project) -> some View {

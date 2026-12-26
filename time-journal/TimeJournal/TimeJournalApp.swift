@@ -20,9 +20,20 @@ struct TimeJournalApp: App {
             MenuBarPanel()
                 .environment(app)
         } label: {
+            // A problem reading or saving the log shows here until it is dismissed, because the
+            // window that raises the alert may not be open.
             if app.isRunning {
-                Text(Format.clock(app.elapsed))
-                    .monospacedDigit()
+                HStack {
+                    if app.loadError != nil {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .accessibilityLabel("Time log problem")
+                    }
+                    Text(Format.clock(app.elapsed))
+                        .monospacedDigit()
+                }
+            } else if app.loadError != nil {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .accessibilityLabel("Time log problem")
             } else {
                 Image(systemName: "timer")
             }

@@ -273,14 +273,14 @@ struct TaskRow: View {
     /// the row and the stopwatch above it never show two different numbers for the same session.
     @ViewBuilder
     private var timeSpent: some View {
-        if sessions.isEmpty {
-            EmptyView()
-        } else if isRunning {
+        // Running comes first: a task's first session isn't stored until it stops, so asking whether
+        // there are sessions before asking whether the clock is on would hide that first one.
+        if isRunning {
             Text(Format.clock(app.elapsed))
                 .font(.callout)
                 .monospacedDigit()
                 .foregroundStyle(Color.accentColor)
-        } else {
+        } else if !sessions.isEmpty {
             Text(Format.short(app.total(forTodo: todo.id)))
                 .font(.caption)
                 .monospacedDigit()

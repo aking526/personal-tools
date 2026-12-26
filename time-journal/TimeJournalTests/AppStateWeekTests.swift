@@ -102,6 +102,18 @@ struct AppStateWeekNavigationTests {
         #expect(state.isCurrentWeek)
     }
 
+    /// A closed window hears none of the midnights it sleeps through, so reopening makes one late
+    /// call — which has to land on today's week, however many went by.
+    @Test func aWindowReopenedWeeksLaterCatchesUpInOneCall() {
+        var clock = at(2026, 2, 4, 12, 0)
+        let state = makeState(now: { clock })
+
+        clock = at(2026, 2, 25, 9, 0)               // three weeks on, nothing called in between
+        state.followDayChange()
+        #expect(state.displayedWeekStart == at(2026, 2, 23))
+        #expect(state.isCurrentWeek)
+    }
+
     @Test func aWindowPagedBackKeepsItsPlaceAcrossMidnight() {
         var clock = at(2026, 2, 8, 23, 59)
         let state = makeState(now: { clock })

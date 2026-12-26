@@ -42,7 +42,12 @@ struct TimerPanel: View {
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .onAppear { today = app.currentDate }   // the app's clock, which a test can pin
+        .onAppear {
+            today = app.currentDate   // the app's clock, which a test can pin
+            // The app outlives its window, and the notification below only reaches a window that is
+            // open. One closed over a week boundary catches up here instead of reopening on last week.
+            app.followDayChange()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             today = app.currentDate
             // This panel is on screen in both week drawings, so it is also the one place that can

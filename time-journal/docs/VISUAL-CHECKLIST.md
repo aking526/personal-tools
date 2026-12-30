@@ -52,6 +52,25 @@ These three are the ones most likely to be wrong, and the most consequential if 
       shortcut was removed for exactly this reason, so this should now be safe — worth
       confirming once.
 
+## Pause and resume
+
+- [ ] While running, **Pause** sits beside Stop in the window, and above it in the menu bar.
+- [ ] Paused: the clock turns grey and holds, "Paused, ends in m:ss" counts down, and the menu bar
+      shows a pause symbol. **Resume** carries on from the same figure.
+- [ ] Stop (or starting something else) while paused ends the session at the time you paused.
+- [ ] Leave it paused past 15 minutes: the session ends at the pause time, no sheet pops up, and
+      "Ended at ... after a 15-minute pause" offers **Add note** and Dismiss.
+- [ ] The same happens if the app was quit, or the Mac asleep, for that stretch.
+- [ ] A session with a break shows a small pause mark in the list and a faded gap on the calendar.
+- [ ] In the editor, deleting a break adds its time back to Duration.
+- [ ] After the first pause, `store.json.pre-breaks` sits beside `store.json`.
+
+## Old tasks
+
+- [ ] A week shows **Tasks** only if a session in it belongs to a task.
+- [ ] A task row shows that week's time and expands to its sessions. Nothing creates, starts,
+      completes or deletes a task.
+
 ## Week view
 
 - [ ] Seven rows, `Mon` through `Sun` — Monday first, not Sunday.
@@ -109,8 +128,8 @@ These three are the ones most likely to be wrong, and the most consequential if 
 ## Session editor
 
 - [ ] Clicking a row or a calendar block opens a sheet headed **Edit Session** (**Log Time** for a
-      new one), with the project's icon and name in gray, then the title, Task and Goal, a box
-      with Start, End and Duration, and Delete on the left of Cancel and Save.
+      new one), with the project's icon and name in gray, then the title, Goal (and Task, read-only, on an older
+      session that has one), a box with Start, End, any Breaks and Duration, and Delete on the left of Cancel and Save.
 - [ ] Nothing in the sheet, or in the goal and period sheets, is colored by the project or the
       accent: pickers, day buttons, the month grid, the title's focus border and Save are gray.
 - [ ] **The note is not focused and not highlighted when the sheet opens.** AppKit hands the
@@ -123,7 +142,7 @@ These three are the ones most likely to be wrong, and the most consequential if 
 - [ ] Cancel or Escape discards the note edit along with the time edits. Return saves.
 - [ ] Stopping the timer opens the sheet even with **Sessions** folded or the list scrolled away.
 - [ ] After Stop, the title has the cursor at its end and nothing is highlighted.
-- [ ] Deleting a session or task shows a bar with **Undo** (also Cmd-Z) at the bottom of the
+- [ ] Deleting a session shows a bar with **Undo** (also Cmd-Z) at the bottom of the
       window and in the menu bar. Undo puts it back; × dismisses the bar.
 - [ ] **Neither date reads with a gap in it** — "Sun, Aug 9, 2026", never "8/ 9/2026". The
       numeric field macOS draws is what put the space there, so the day is now a button.
@@ -155,7 +174,7 @@ These three are the ones most likely to be wrong, and the most consequential if 
       current week; switching projects changes both menu bar totals.
 - [ ] Stopping from the menu bar adds the session to the main window's notes list.
 - [ ] After stopping from the menu bar, the popover expands to the full session editor with a
-      focused "What did you do?" field, task picker, start/end dates and times, and duration.
+      focused "What did you do?" field, start/end dates and times, and duration.
       Pressing Return or Save saves the edits and returns to the project buttons.
 - [ ] Correct an end time after leaving the timer running, including an overnight session.
       Duration updates immediately; Save updates the logged totals and persists after relaunch.
@@ -164,8 +183,7 @@ These three are the ones most likely to be wrong, and the most consequential if 
       and the entry stays deleted after closing/reopening the popover and relaunching the app.
 - [ ] Open either day picker in the menu bar editor: the month grid fits without clipping, and Cancel
       returns to the project buttons without saving.
-- [ ] Typing a note and closing the menu bar popover also saves it. Stopping a task timer keeps
-      the task title as the editable starting note. Time/task edits require Save.
+- [ ] Typing a note and closing the menu bar popover also saves it. Time and goal edits require Save.
 - [ ] Starting from the menu bar while another project's timer runs stops and records the first.
 - [ ] **Quit Time Journal** quits the app.
 - [ ] Menu bar width jitter as the clock rolls over is acceptable to you.
@@ -203,7 +221,7 @@ These three are the ones most likely to be wrong, and the most consequential if 
 - [ ] **Delete <name>…** in the settings closes them and asks for confirmation as before.
 - [ ] With Keyboard navigation on in System Settings, Tab reaches the switcher and the rows, Space
       picks one and Escape closes. VoiceOver reads the selected row as selected.
-- [ ] A chosen color shows on Start, the running clock, day bars, calendar blocks, task and goal
+- [ ] A chosen color shows on Start, the running clock, day bars, calendar blocks, goal
       play buttons, and the menu bar panel. Stop stays red.
 - [ ] Switching project recolors the window. A timer running on another project keeps its own color.
 - [ ] While a project with a chosen icon is running, the menu bar shows the icon and the clock.

@@ -28,8 +28,11 @@ struct TimeJournalApp: App {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .accessibilityLabel("Time log problem")
                     }
-                    // The running project's icon, once one has been chosen for it.
-                    if app.loadError == nil,
+                    if app.isPaused {
+                        Image(systemName: "pause.fill")
+                            .accessibilityLabel("Paused")
+                    } else if app.loadError == nil,
+                       // The running project's icon, once one has been chosen for it.
                        let icon = app.store.running.flatMap({ app.project($0.projectID) })?.icon {
                         Image(systemName: icon)
                     }

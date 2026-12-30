@@ -17,6 +17,8 @@ nonisolated enum DayLayout {
         let laneCount: Int
         /// The tail of a session that began the previous day: drawn without a repeated label.
         let isContinuation: Bool
+        /// The breaks within this block, as fractions of the day like `start` and `end`.
+        let gaps: [ClosedRange<Double>]
 
         /// Not the session id: one session can appear on two days.
         var id: String { "\(session.id)-\(dayIndex)" }
@@ -45,6 +47,7 @@ nonisolated enum DayLayout {
         let start: Double
         let end: Double
         let isContinuation: Bool
+        let gaps: [ClosedRange<Double>]
     }
 
     private static func segments(of session: Session, days: [Date], calendar: Calendar) -> [Segment] {
@@ -63,12 +66,19 @@ nonisolated enum DayLayout {
             guard clippedEnd > clippedStart || (from == to && from >= dayStart && from < dayEnd)
             else { continue }
 
+            let gaps = Break.clip(session.breaksTaken, from: clippedStart, to: clippedEnd).compactMap {
+                let top = $0.start <= dayStart ? 0 : fractionOfDay($0.start, calendar: calendar)
+                let bottom = $0.end >= dayEnd ? 1 : fractionOfDay($0.end, calendar: calendar)
+                return bottom > top ? top...bottom : nil   // not across a clock change
+            }
+
             result.append(Segment(
                 session: session,
                 dayIndex: index,
                 start: clippedStart <= dayStart ? 0 : fractionOfDay(clippedStart, calendar: calendar),
                 end: clippedEnd >= dayEnd ? 1 : fractionOfDay(clippedEnd, calendar: calendar),
-                isContinuation: from < dayStart))
+                isContinuation: from < dayStart,
+                gaps: gaps))
         }
         return result
     }
@@ -123,7 +133,8 @@ nonisolated enum DayLayout {
                   end: segment.end,
                   lane: lane,
                   laneCount: laneEnds.count,
-                  isContinuation: segment.isContinuation)
+                  isContinuation: segment.isContinuation,
+                  gaps: segment.gaps)
         }
     }
 }

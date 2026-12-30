@@ -42,7 +42,9 @@ struct MenuBarPanel: View {
                 Text(Format.clock(app.elapsed))
                     .font(.system(size: 26, weight: .light))
                     .monospacedDigit()
-                    .foregroundStyle(project.tint)
+                    .foregroundStyle(app.isPaused ? AnyShapeStyle(.secondary) : AnyShapeStyle(project.tint))
+                PauseCountdown()
+                PauseButton()
                 Button {
                     // Keep the new session's editor in this panel. The main window still
                     // follows the session's project and week, but does not open a second editor.
@@ -63,6 +65,13 @@ struct MenuBarPanel: View {
                 Text("No projects yet")
                     .foregroundStyle(.secondary)
             } else {
+                if let session = app.autoEndedSession {
+                    AutoEndNotice(session: session) {
+                        stoppedSessionID = session.id
+                        app.dismissAutoEndNotice()
+                    }
+                    Divider()
+                }
                 Text("No timer running")
                     .font(.headline)
                     .foregroundStyle(.secondary)

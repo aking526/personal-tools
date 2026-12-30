@@ -160,6 +160,26 @@ nonisolated struct Goal: Codable, Identifiable, Hashable {
     }
 }
 
+/// A pause inside a session: time within its start and end that doesn't count as work.
+nonisolated struct Break: Codable, Hashable {
+    var start: Date
+    var end: Date
+
+    var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
+
+    /// The parts of `breaks` that fall between `start` and `end`.
+    static func clip(_ breaks: [Break], from start: Date, to end: Date) -> [Break] {
+        breaks.compactMap {
+            let clipped = Break(start: max($0.start, start), end: min($0.end, end))
+            return clipped.end > clipped.start ? clipped : nil
+        }
+    }
+
+    static func total(_ breaks: [Break]) -> TimeInterval {
+        breaks.reduce(0) { $0 + $1.duration }
+    }
+}
+
 nonisolated struct Session: Codable, Identifiable, Hashable {
     let id: UUID
     var projectID: UUID
@@ -174,9 +194,12 @@ nonisolated struct Session: Codable, Identifiable, Hashable {
     var todoID: UUID?
     /// The goal this session counts toward, if any. Optional for the same reason as `todoID`.
     var goalID: UUID?
+    /// Pauses, in order. nil rather than empty when there were none, and optional for the same
+    /// reason as `todoID`.
+    var breaks: [Break]?
 
     init(id: UUID = UUID(), projectID: UUID, start: Date, end: Date, note: String = "",
-         todoID: UUID? = nil, goalID: UUID? = nil) {
+         todoID: UUID? = nil, goalID: UUID? = nil, breaks: [Break]? = nil) {
         self.id = id
         self.projectID = projectID
         self.start = start
@@ -184,9 +207,16 @@ nonisolated struct Session: Codable, Identifiable, Hashable {
         self.note = note
         self.todoID = todoID
         self.goalID = goalID
+        self.breaks = breaks
     }
 
-    var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
+    /// The pauses that fall inside the session.
+    var breaksTaken: [Break] { Break.clip(breaks ?? [], from: start, to: end) }
+
+    /// Time worked: start to end, less the breaks.
+    var duration: TimeInterval {
+        max(0, end.timeIntervalSince(start) - Break.total(breaksTaken))
+    }
 }
 
 nonisolated struct Running: Codable, Hashable {
@@ -200,6 +230,15 @@ nonisolated struct Running: Codable, Hashable {
     var todoID: UUID?
     /// The goal the running session will count toward; `stop()` copies it onto the session.
     var goalID: UUID?
+    /// When the current pause began; nil while the clock is going.
+    var pausedAt: Date?
+    /// The pauses already resumed from.
+    var breaks: [Break]?
+
+    /// Time worked up to `date`, or up to the pause if there is one.
+    func worked(at date: Date) -> TimeInterval {
+        max(0, (pausedAt ?? date).timeIntervalSince(start) - Break.total(breaks ?? []))
+    }
 }
 
 nonisolated struct Store: Codable {

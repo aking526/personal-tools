@@ -172,7 +172,7 @@ private struct DayColumn: View {
 
                 ForEach(blocks) { block in
                     let width = max(24, (geometry.size.width - 2) / CGFloat(block.laneCount))
-                    BlockView(block: block, height: height(of: block))
+                    BlockView(block: block, height: height(of: block), dayHeight: dayHeight)
                         .frame(width: width - 2, height: height(of: block), alignment: .top)
                         .offset(x: 1 + width * CGFloat(block.lane),
                                 y: CGFloat(block.start) * dayHeight)
@@ -252,6 +252,7 @@ private struct BlockView: View {
     @Environment(AppState.self) private var app
     let block: DayLayout.Block
     let height: CGFloat
+    let dayHeight: CGFloat
     @State private var isEditing = false
 
     private var session: Session { block.session }
@@ -270,6 +271,17 @@ private struct BlockView: View {
         Button { isEditing = true } label: {
             RoundedRectangle(cornerRadius: 4)
                 .fill(app.tint(for: session.projectID).opacity(0.22))
+                // Breaks fade the block back toward the page.
+                .overlay(alignment: .top) {
+                    ZStack(alignment: .top) {
+                        ForEach(block.gaps, id: \.self) { gap in
+                            Rectangle()
+                                .fill(Color(nsColor: .windowBackgroundColor).opacity(0.75))
+                                .frame(height: CGFloat(gap.upperBound - gap.lowerBound) * dayHeight)
+                                .offset(y: CGFloat(gap.lowerBound - block.start) * dayHeight)
+                        }
+                    }
+                }
                 .overlay(alignment: .leading) {
                     Rectangle().fill(app.tint(for: session.projectID)).frame(width: 3)
                 }
@@ -298,7 +310,8 @@ private struct BlockView: View {
                 .contentShape(Rectangle())
         }
             .buttonStyle(.plain)
-            .help("\(title) · \(range) · \(Format.total(session.duration))")
+            .help([title, range, Format.total(session.duration), Format.breaks(session.breaksTaken)]
+                .compactMap { $0 }.joined(separator: " · "))
             .accessibilityLabel("\(title), \(range)")
             .contextMenu {
                 Button("Edit Times…") { isEditing = true }

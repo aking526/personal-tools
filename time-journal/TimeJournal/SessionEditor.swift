@@ -21,14 +21,11 @@ struct SessionEditor: View {
     /// nil when logging time after the fact — nothing exists yet to update or delete.
     private let session: Session?
     private let projectID: UUID
-    /// The task this session is for, if any. A `@State` rather than a `let` because the picker under
-    /// the note can change it: a session is one stretch of work that may have covered several tasks,
-    /// so tagging it to one is a label on the session rather than something it was born with. nil for
-    /// a plain Log Time and for any session that was never about one task.
-    @State private var todoID: UUID?
-    /// The goal this session counts toward, changed by the picker under the task's.
+    /// The goal this session counts toward, changed by its picker.
     @State private var goalID: UUID?
-    /// When true (post-stop annotate / Log Time on a task), keep the note field focused and
+    /// The session's breaks. Deleting one here counts that time as work once saved.
+    @State private var breaks: [Break]
+    /// When true (post-stop annotate), keep the note field focused and
     /// put the caret at the end so typing doesn't wipe an existing note. When false (a click
     /// on a row or calendar block, Edit Times…), refuse AppKit's automatic first-responder so
     /// the note isn't selected for someone who opened the editor to read or adjust times.
@@ -48,7 +45,7 @@ struct SessionEditor: View {
         self.focusNoteOnOpen = focusNoteOnOpen
         self.savesNoteOnDisappear = savesNoteOnDisappear
         self.onFinish = onFinish
-        _todoID = State(initialValue: session.todoID)
+        _breaks = State(initialValue: session.breaks ?? [])
         _goalID = State(initialValue: session.goalID)
         _start = State(initialValue: session.start)
         _end = State(initialValue: session.end)
@@ -56,27 +53,34 @@ struct SessionEditor: View {
         _initialNote = State(initialValue: session.note)
     }
 
-    /// `note` is passed in rather than defaulted here because the only caller that has one — a task
-    /// row — is the one holding the task's title. Logging against a task opens with that title
-    /// already in the field (and the caret at its end), so what is saved is what was on screen
-    /// rather than a title that appears only after Add; `addSession` still enforces the same default
-    /// for any caller that types nothing.
-    init(newSessionFor projectID: UUID, todoID: UUID? = nil, start: Date, end: Date,
-         note: String = "", focusNoteOnOpen: Bool = false) {
+    init(newSessionFor projectID: UUID, start: Date, end: Date) {
         self.session = nil
         self.projectID = projectID
-        self.focusNoteOnOpen = focusNoteOnOpen
-        _todoID = State(initialValue: todoID)
+        self.focusNoteOnOpen = false
+        _breaks = State(initialValue: [])
         _start = State(initialValue: start)
         _end = State(initialValue: end)
-        _note = State(initialValue: note)
-        _initialNote = State(initialValue: note)
+        _note = State(initialValue: "")
+        _initialNote = State(initialValue: "")
     }
 
-    private var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
+    /// The breaks as they would be saved: trimmed to the times on screen. A session moved clear of
+    /// where it was, to fix a wrong date say, takes its breaks with it.
+    private var keptBreaks: [Break] {
+        var shift: TimeInterval = 0
+        if let session, end <= session.start || start >= session.end {
+            shift = start.timeIntervalSince(session.start)
+        }
+        let moved = breaks.map { Break(start: $0.start + shift, end: $0.end + shift) }
+        return Break.clip(moved, from: start, to: end)
+    }
+
+    private var duration: TimeInterval {
+        max(0, end.timeIntervalSince(start) - Break.total(keptBreaks))
+    }
 
     /// Equal times are rejected as well as inverted ones: a 0:00 row is never what anyone meant.
-    private var isValid: Bool { end > start }
+    private var isValid: Bool { end > start && duration > 0 }
 
     private let labelWidth: CGFloat = 70
 
@@ -90,18 +94,22 @@ struct SessionEditor: View {
                 noteField
             }
 
-            VStack(alignment: .leading, spacing: 10) {
-                taskRow
-                if !app.goals(for: projectID).isEmpty {
-                    goalRow
+            if taggedTask != nil || !app.goals(for: projectID).isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let todo = taggedTask {
+                        taskRow(todo)
+                    }
+                    if !app.goals(for: projectID).isEmpty {
+                        goalRow
+                    }
                 }
+                .padding(.horizontal, 12)
             }
-            .padding(.horizontal, 12)
 
             VStack(alignment: .leading, spacing: 8) {
                 timeGroup
                 if !isValid {
-                    Text("The end must be after the start.")
+                    Text(end > start ? "The breaks cover the whole session." : "The end must be after the start.")
                         .font(.caption)
                         .foregroundStyle(.red)
                 }
@@ -180,27 +188,22 @@ struct SessionEditor: View {
             }
     }
 
-    /// Which task this session is filed under, if any. Optional and clearable on purpose: a session
-    /// is a stretch of work that can cover more than one task, so the link is a label rather than a
-    /// parent, and a session that was never about one task keeps working exactly as before. Every
-    /// status is listed — a session can belong to a task that has since been finished — and the note
-    /// is left alone when the task changes: editing what the session says is the note field's job.
-    private var taskRow: some View {
+    private var taggedTask: Todo? {
+        session?.todoID.flatMap { app.todo($0) }
+    }
+
+    /// The task an older session was logged against. Shown, not changed.
+    private func taskRow(_ todo: Todo) -> some View {
         HStack(spacing: 10) {
             Text("Task")
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .frame(width: labelWidth, alignment: .leading)
 
-            Picker("", selection: $todoID) {
-                Text("No task").tag(UUID?.none)
-                ForEach(app.todos(for: projectID)) { todo in
-                    Text(todo.title).tag(UUID?.some(todo.id))
-                }
-            }
-            .labelsHidden()
-            .frame(maxWidth: 280, alignment: .leading)
-            .accessibilityLabel("Task")
+            Text(todo.title)
+                .font(.callout)
+                .lineLimit(1)
+                .help(todo.title)
 
             Spacer(minLength: 0)
         }
@@ -229,6 +232,10 @@ struct SessionEditor: View {
             Divider()
             row(.end, label: "End", date: $end)
             Divider()
+            if !keptBreaks.isEmpty {
+                breakRows
+                Divider()
+            }
             durationRow
         }
         .padding(12)
@@ -281,6 +288,37 @@ struct SessionEditor: View {
         }
     }
 
+    private var breakRows: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(keptBreaks.enumerated()), id: \.offset) { index, pause in
+                HStack(spacing: 10) {
+                    Text(index == 0 ? "Breaks" : "")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .frame(width: labelWidth, alignment: .leading)
+
+                    Text("\(Format.range(pause.start, pause.end, calendar: app.calendar)) (\(Format.total(pause.duration)))")
+                        .font(.callout)
+                        .monospacedDigit()
+
+                    Spacer(minLength: 0)
+
+                    Button {
+                        // Kept, not raw, so the row removed is the row clicked.
+                        var remaining = keptBreaks
+                        remaining.remove(at: index)
+                        breaks = remaining
+                    } label: {
+                        Image(systemName: "xmark")
+                    }
+                    .buttonStyle(.accessoryBar)
+                    .help("Count this break as work")
+                    .accessibilityLabel("Delete break")
+                }
+            }
+        }
+    }
+
     private var durationRow: some View {
         HStack(spacing: 10) {
             Text("Duration")
@@ -314,12 +352,12 @@ struct SessionEditor: View {
                     updated.start = start
                     updated.end = end
                     updated.note = note
-                    updated.todoID = todoID
+                    updated.breaks = keptBreaks.isEmpty ? nil : keptBreaks
                     updated.goalID = goalID
                     app.updateSession(updated)
                 } else {
                     app.addSession(projectID: projectID, start: start, end: end, note: note,
-                                   todoID: todoID, goalID: goalID)
+                                   goalID: goalID)
                 }
                 finish()
             }

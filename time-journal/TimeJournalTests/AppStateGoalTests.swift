@@ -194,11 +194,6 @@ struct AppStateGoalTests {
         let state = makeState(clock)
         let project = state.addProject(name: "Thesis")
         _ = try #require(state.addGoal(name: "Ship", start: day(10, 1), end: day(10, 31)))
-        let todo = try #require(state.addTodo(title: "Draft"))
-
-        state.start(todoID: todo.id)
-        clock.now += 60
-        #expect(state.stop()?.goalID == nil)
         state.start(projectID: project.id)
         clock.now += 60
         #expect(state.stop()?.goalID == nil)

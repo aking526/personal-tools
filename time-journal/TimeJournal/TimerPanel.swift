@@ -33,8 +33,10 @@ struct TimerPanel: View {
             // the pane and squeeze the sessions for no reason. The clock above stays put either way.
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    TasksSection()
-                    Divider()
+                    if !app.weekTasks.isEmpty {
+                        TasksSection()
+                        Divider()
+                    }
                     SessionsSection()
                 }
                 .padding(.trailing, Self.scrollerGutter)
@@ -86,7 +88,10 @@ struct TimerPanel: View {
             Text(Format.clock(app.elapsed))
                 .font(.system(size: 46, weight: .thin))
                 .monospacedDigit()
-                .foregroundStyle(app.isRunning ? app.tint(for: app.store.running?.projectID) : .secondary)
+                .foregroundStyle(app.isRunning && !app.isPaused
+                                 ? app.tint(for: app.store.running?.projectID) : .secondary)
+
+            PauseCountdown()
 
             // The one thing that separates a session started from the task list from a plain Start.
             // Drawn under the clock rather than as a column of its own, because it describes that
@@ -94,7 +99,7 @@ struct TimerPanel: View {
             if let todo = app.runningTodo {
                 TaskChip(title: todo.title,
                          tint: app.tint(for: todo.projectID),
-                         help: "Started from the task list — the task's title becomes this session's note")
+                         help: "The task's title becomes this session's note")
             }
 
             if let running = app.store.running, !app.goals(for: running.projectID).isEmpty {
@@ -109,16 +114,25 @@ struct TimerPanel: View {
                 }
             }
 
-            Button(action: toggle) {
-                Label(app.isRunning ? "Stop" : "Start",
-                      systemImage: app.isRunning ? "stop.fill" : "play.fill")
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+            HStack(spacing: 8) {
+                if app.isRunning {
+                    PauseButton()
+                        .buttonStyle(.bordered)
+                }
+                Button(action: toggle) {
+                    Label(app.isRunning ? "Stop" : "Start",
+                          systemImage: app.isRunning ? "stop.fill" : "play.fill")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(app.isRunning ? .red : app.selectedTint)
+                .disabled(app.selectedProject == nil)
             }
-            .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .tint(app.isRunning ? .red : app.selectedTint)
-            .disabled(app.selectedProject == nil)
+
+            if !app.isRunning, let session = app.autoEndedSession {
+                AutoEndNotice(session: session) { app.annotateAutoEndedSession() }
+            }
         }
     }
 
@@ -282,6 +296,15 @@ struct SessionRow: View {
                 .foregroundStyle(.tertiary)
                 .fixedSize()
                 .padding(.top, wrapNotes ? 2 : 0)
+
+            if let breaks = Format.breaks(session.breaksTaken) {
+                Image(systemName: "pause.fill")
+                    .imageScale(.small)
+                    .foregroundStyle(.tertiary)
+                    .help(breaks)
+                    .accessibilityLabel(breaks)
+                    .padding(.top, wrapNotes ? 2 : 0)
+            }
 
             Text(Format.short(session.duration))
                 .font(.callout)

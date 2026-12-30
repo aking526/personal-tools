@@ -29,24 +29,6 @@ struct AppStateUndoTests {
         #expect(state.deletions.isEmpty)
     }
 
-    @Test func undoRestoresATaskWithItsSessionsAndRunningTimer() throws {
-        let state = makeState()
-        let project = state.addProject(name: "Thesis")
-        let todo = try #require(state.addTodo(title: "Draft"))
-        state.addSession(projectID: project.id,
-                         start: Date(timeIntervalSince1970: 990_000),
-                         end: Date(timeIntervalSince1970: 993_600), todoID: todo.id)
-        state.start(todoID: todo.id)
-
-        state.deleteTodo(todo.id)
-        #expect(state.store.running?.todoID == nil)
-        state.undoDelete()
-
-        #expect(state.todos == [todo])
-        #expect(state.store.sessions.first?.todoID == todo.id)
-        #expect(state.store.running?.todoID == todo.id)
-    }
-
     @Test func deletingAProjectForgetsItsDeletions() {
         let state = makeState()
         let project = state.addProject(name: "Thesis")

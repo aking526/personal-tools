@@ -42,6 +42,7 @@ nonisolated struct Storage {
                                                 withIntermediateDirectories: true)
         let data = try Self.encoder.encode(store)
         try keepPreGoalsCopy()
+        try keepPreBreaksCopy(before: store)
         try data.write(to: url, options: .atomic)
     }
 
@@ -58,5 +59,18 @@ nonisolated struct Storage {
         let existing = try JSONSerialization.jsonObject(with: Data(contentsOf: url))
         guard (existing as? [String: Any])?["goals"] == nil else { return }
         try files.copyItem(at: url, to: preGoalsCopy)
+    }
+
+    /// Where the last file written before the first pause is kept.
+    var preBreaksCopy: URL { url.appendingPathExtension("pre-breaks") }
+
+    /// As above: an earlier build would drop breaks and count them as work.
+    private func keepPreBreaksCopy(before store: Store) throws {
+        let files = FileManager.default
+        guard store.running?.pausedAt != nil || store.running?.breaks != nil
+                || store.sessions.contains(where: { $0.breaks != nil }),
+              !files.fileExists(atPath: preBreaksCopy.path),
+              files.fileExists(atPath: url.path) else { return }
+        try files.copyItem(at: url, to: preBreaksCopy)
     }
 }

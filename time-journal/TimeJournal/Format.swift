@@ -7,6 +7,18 @@ nonisolated enum Format {
         return String(format: "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
     }
 
+    /// "12:40" — what is left of a pause.
+    static func countdown(_ seconds: TimeInterval) -> String {
+        let s = Int(max(0, seconds))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    /// "1 break, 10m"; nil when there were none.
+    static func breaks(_ breaks: [Break]) -> String? {
+        guard !breaks.isEmpty else { return nil }
+        return "\(breaks.count) break\(breaks.count == 1 ? "" : "s"), \(total(Break.total(breaks)))"
+    }
+
     /// "1:12" — for a single session or a day total.
     static func short(_ seconds: TimeInterval) -> String {
         let s = Int(max(0, seconds))

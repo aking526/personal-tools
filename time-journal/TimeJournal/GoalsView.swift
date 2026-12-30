@@ -163,6 +163,8 @@ private struct GoalRow: View {
     @State private var editing: EditingSession?
 
     private var isRunning: Bool { app.runningGoal?.id == goal.id }
+    /// Running and not paused: the only time the button stops rather than plays.
+    private var isTicking: Bool { isRunning && !app.isPaused }
 
     var body: some View {
         let sessions = app.sessions(forGoal: goal.id)
@@ -171,18 +173,21 @@ private struct GoalRow: View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Button {
-                    if isRunning {
+                    if isTicking {
                         app.stopAndReveal()
+                    } else if isRunning {
+                        app.resume()
                     } else {
                         app.start(goalID: goal.id)
                     }
                 } label: {
-                    Image(systemName: isRunning ? "stop.fill" : "play.fill")
-                        .foregroundStyle(isRunning ? Color.red : app.tint(for: goal.projectID))
+                    Image(systemName: isTicking ? "stop.fill" : "play.fill")
+                        .foregroundStyle(isTicking ? Color.red : app.tint(for: goal.projectID))
                 }
                 .buttonStyle(.accessoryBar)
                 .frame(width: 14)
-                .help(isRunning ? "Stop this session" : "Start a session on this goal")
+                .help(isTicking ? "Stop this session"
+                      : isRunning ? "Resume this session" : "Start a session on this goal")
 
                 Text(goal.name)
                     .font(.callout)
